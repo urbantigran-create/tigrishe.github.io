@@ -1,7 +1,9 @@
 import type { LString } from '../core/i18n';
 import type { Emotion } from '../entities/character';
 
-export type SpeakerId = 'kai' | 'chips' | 'mimi' | 'van' | 'dawn' | 'noah' | 'narr';
+export type SpeakerId =
+  | 'kai' | 'chips' | 'mimi' | 'van' | 'dawn' | 'noah' | 'narr'
+  | 'bon' | 'kali' | 'msjackson' | 'maki' | 'coach';
 
 export interface SpeakerInfo {
   name: LString;
@@ -20,6 +22,11 @@ export const SPEAKERS: Record<SpeakerId, SpeakerInfo> = {
   dawn: { name: { ru: 'Дон Миллер', en: 'Dawn Miller' }, short: { ru: 'Дон', en: 'Dawn' }, plate: 'mimi', pitch: 1.1, rate: 1.0, color: '#ffcfe0' },
   noah: { name: { ru: 'Ноа Коллинс', en: 'Noah Collins' }, short: { ru: 'Ноа', en: 'Noah' }, plate: 'van', pitch: 0.86, rate: 1.02, color: '#c7d5e8' },
   narr: { name: { ru: '', en: '' }, short: { ru: '', en: '' }, plate: 'narr', pitch: 0.92, rate: 0.9, color: '#cfe0f5' },
+  bon: { name: { ru: 'Бон Джексон', en: 'Bon Jackson' }, short: { ru: 'Бон', en: 'Bon' }, plate: 'bon', pitch: 1.45, rate: 1.12, color: '#ffc4d8' },
+  kali: { name: { ru: 'Кали Джексон', en: 'Kali Jackson' }, short: { ru: 'Кали', en: 'Kali' }, plate: 'kali', pitch: 1.02, rate: 1.0, color: '#c8a13c' },
+  msjackson: { name: { ru: 'Миссис Джексон', en: 'Ms. Jackson' }, short: { ru: 'Миссис Джексон', en: 'Ms. Jackson' }, plate: 'msjackson', pitch: 1.02, rate: 0.94, color: '#e0b48c' },
+  maki: { name: { ru: 'Маки', en: 'Maki' }, short: { ru: 'Маки', en: 'Maki' }, plate: 'maki', pitch: 1.08, rate: 0.96, color: '#a8c8dc' },
+  coach: { name: { ru: 'Тренер Ито', en: 'Coach Ito' }, short: { ru: 'Тренер', en: 'Coach' }, plate: 'coach', pitch: 0.7, rate: 1.02, color: '#8fd3a0' },
 };
 
 export interface DLine {

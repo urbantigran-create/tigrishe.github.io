@@ -1,7 +1,7 @@
-// Rebound of the Heart — service worker (v3)
+// Rebound of the Heart — service worker (v4)
 // HTML/JS/CSS: network-first so a new build lands immediately; hashed assets and
 // media: cache-first. The player never gets stuck on an old build again.
-const CACHE = 'rebound-v3';
+const CACHE = 'rebound-v4';
 const SHELL = ['./', './manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {

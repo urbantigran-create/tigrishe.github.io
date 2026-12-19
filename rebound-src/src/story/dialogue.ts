@@ -337,6 +337,68 @@ export const DIALOGUE: Record<string, DNode> = {
     ],
     next: null,
   },
+  amb_bon: {
+    id: 'amb_bon',
+    lines: [
+      { who: 'bon', text: { ru: 'Ты друг Чипса? Он про тебя говорил. Плохо говорил. Шучу!', en: 'Are you Chips’ friend? He talked about you. Badly. Kidding!' }, emo: 'laugh' },
+      { who: 'chips', text: { ru: 'Бон. Мы обсуждали твои оценки.', en: 'Bon. We discussed your grades.' }, emo: 'angry' },
+      { who: 'bon', text: { ru: 'Видишь? Он всегда такой скучный.', en: 'See? He’s always this boring.' }, emo: 'smug' },
+    ],
+    next: null,
+  },
+  amb_kali: {
+    id: 'amb_kali',
+    lines: [
+      { who: 'kali', text: { ru: 'Ты тот, из-за кого мой брат второй день улыбается в пустоту?', en: 'You’re the one my brother’s been smiling at nothing about for two days?' }, emo: 'smug' },
+      { who: 'kali', text: { ru: 'Не переживай. Просто я старшая — у меня обязанность его смущать.', en: 'Relax. I’m the older sister — embarrassing him is my job.' }, emo: 'laugh' },
+    ],
+    next: null,
+  },
+  amb_msjackson: {
+    id: 'amb_msjackson',
+    lines: [
+      { who: 'msjackson', text: { ru: 'Чипс, если друзья заходят — значит, всё правильно. Ешьте, а не сидите голодными.', en: 'Chips, if friends come over, that’s the right thing. Eat, don’t sit around hungry.' }, emo: 'smile' },
+      { who: 'msjackson', text: { ru: 'И да, я знаю, что ты помыла посуду. Спасибо.', en: 'And yes, I know you washed the dishes. Thank you.' }, emo: 'soft' },
+    ],
+    next: null,
+  },
+  amb_maki: {
+    id: 'amb_maki',
+    lines: [
+      { who: 'maki', text: { ru: 'Кай, у тебя на столе опять двести фотографий одного и того же человека.', en: 'Kai, there are two hundred photos of the same person on your desk again.' }, emo: 'smug' },
+      { who: 'kai', text: { ru: 'Это композиционно важно.', en: 'It’s compositionally important.' }, emo: 'shy' },
+      { who: 'maki', text: { ru: 'Конечно. Принеси мне одну — я повешу на холодильник.', en: 'Sure. Bring me one — I’ll put it on the fridge.' }, emo: 'soft' },
+    ],
+    next: null,
+  },
+  amb_coach: {
+    id: 'amb_coach',
+    lines: [
+      { who: 'coach', text: { ru: 'Зал закрыт через час. Знаю, знаю — «ещё десять бросков».', en: 'Gym closes in an hour. I know, I know — “ten more shots”.' }, emo: 'smug' },
+    ],
+    next: null,
+  },
+  amb_student_a: {
+    id: 'amb_student_a',
+    lines: [
+      { who: 'noah', text: { ru: 'Нет, поехать на крышу нельзя. На крыше уже полтора фестиваля.', en: 'No, we can’t add a trip to the roof. There are already one and a half festivals up there.' }, emo: 'sad' },
+    ],
+    next: null,
+  },
+  amb_student_b: {
+    id: 'amb_student_b',
+    lines: [
+      { who: 'dawn', text: { ru: 'Газета выходит в пятницу. Сплетни принимаются в любое время.', en: 'The paper comes out Friday. Gossip is accepted at any time.' }, emo: 'smug' },
+    ],
+    next: null,
+  },
+  amb_student_c: {
+    id: 'amb_student_c',
+    lines: [
+      { who: 'mimi', text: { ru: 'Фонтан? Лучший свет в городе в четыре часа. Бери камеру.', en: 'The fountain? Best light in town at four. Bring the camera.' }, emo: 'smile' },
+    ],
+    next: null,
+  },
   amb_dawn: {
     id: 'amb_dawn',
     lines: [

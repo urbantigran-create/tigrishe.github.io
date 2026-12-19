@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Character } from './character';
 import type { Collider } from '../world/world';
+import type { Area } from '../story/chapters';
 import type { Input } from '../core/input';
 
 export class Player {
@@ -17,7 +18,7 @@ export class Player {
   private stepTimer = 0;
   private targetYaw = Math.PI;
   private temp = new THREE.Vector3();
-  area: 'yard' | 'hall' | 'studio' | 'roof' = 'yard';
+  area: Area = 'yard';
   onFootstep: ((soft: boolean) => void) | null = null;
 
   constructor(character: Character) {

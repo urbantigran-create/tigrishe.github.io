@@ -62,6 +62,8 @@ export interface CharacterOptions {
   ribbon?: string;
   boots?: boolean;
   freckles?: boolean;
+  /** 1 = teen (default); <1 = child, >1 = adult build. */
+  proportions?: number;
 }
 
 const HEAD_R = 0.134;
@@ -159,6 +161,11 @@ export class Character {
     this.buildTorso();
     this.buildArms();
     this.buildHead();
+    const prop = options.proportions ?? 1;
+    if (prop !== 1) {
+      this.skullGroup.scale.setScalar(prop);
+      this.head.position.y = 0.456 * (prop < 1 ? 0.94 : 1.02);
+    }
     this.buildHair();
     this.buildExtras();
     this.buildShadow();
@@ -175,8 +182,11 @@ export class Character {
 
     for (const [root, shin, side] of [[this.legL, this.shinL, -1], [this.legR, this.shinR, 1]] as const) {
       root.position.set(0.082 * side, 0.88, 0);
-      // hip cap: closes the seam with the pelvis when the leg swings
-      const hip = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 12), legM);
+      // hip cap: closes the seam with the pelvis when the leg swings. Under
+      // shorts it must be the shorts colour, or the bare thigh pops out at the
+      // top of the stride.
+      const hipM = o.shorts ? toon(o.bottom) : legM;
+      const hip = new THREE.Mesh(new THREE.SphereGeometry(0.079, 14, 12), hipM);
       hip.scale.set(1, 0.92, 1);
       root.add(hip);
       const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.083, 0.31, 5, 16), legM);
@@ -185,6 +195,21 @@ export class Character {
       thigh.castShadow = true;
       addOutline(thigh, 0.028);
       root.add(thigh);
+
+      // shorts: the leg opening rides the thigh, so a stride can't clip through it
+      if (o.shorts) {
+        const shortsM = toon(o.bottom);
+        const legOpening = new THREE.Mesh(new THREE.CylinderGeometry(0.094, 0.104, 0.26, 16), shortsM);
+        legOpening.position.y = -0.108;
+        legOpening.scale.set(1, 1, 0.95);
+        legOpening.castShadow = true;
+        addOutline(legOpening, 0.026);
+        root.add(legOpening);
+        const hem = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.107, 0.026, 16), shortsM);
+        hem.position.y = -0.234;
+        hem.scale.set(1, 1, 0.95);
+        root.add(hem);
+      }
 
       shin.position.y = -0.42;
       const knee = new THREE.Mesh(new THREE.SphereGeometry(0.067, 14, 12), legM);
@@ -305,17 +330,7 @@ export class Character {
     }
 
     if (o.shorts) {
-      for (const side of [-1, 1] as const) {
-        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.099, 0.093, 0.23, 16), bottomM);
-        leg.position.set(0.072 * side, -0.1, 0);
-        leg.scale.set(1, 1, 0.94);
-        addOutline(leg, 0.027);
-        this.hips.add(leg);
-        const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.094, 0.096, 0.03, 16), bottomM);
-        cuff.position.set(0.072 * side, -0.208, 0);
-        cuff.scale.set(1, 1, 0.94);
-        this.hips.add(cuff);
-      }
+      // the seat is static, the leg openings live on the thighs (see buildLegs)
       const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.118, 0.126, 0.2, 18), bottomM);
       seat.position.y = -0.055;
       seat.scale.z = 0.9;

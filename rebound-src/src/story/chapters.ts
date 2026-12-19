@@ -4,7 +4,9 @@ import type { Emotion } from '../entities/character';
 import type { BasketResult } from '../systems/basket';
 import { CHAPTERS } from './types';
 
-export type Area = 'yard' | 'hall' | 'studio' | 'roof';
+export type Area =
+  | 'yard' | 'hall' | 'studio' | 'roof'
+  | 'city' | 'cafe' | 'store' | 'gym' | 'news' | 'kai' | 'chips';
 
 export interface NpcConfig {
   x?: number; y?: number; z?: number;

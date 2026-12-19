@@ -15,6 +15,7 @@ import {
 } from './core/save';
 import { setLang, t, ls, type LString } from './core/i18n';
 import { runChapter, type ChapterHost, type Area, type NpcConfig } from './story/chapters';
+import { CITY, ROOMS } from './world/city';
 import { CHAPTERS, NOTES, ACHIEVEMENTS, PEOPLE } from './story/types';
 import * as T from './world/textures';
 import { createRenderer } from './core/renderer';
@@ -279,6 +280,15 @@ export class Game {
       { id: 'van', ambient: 'amb_van', pos: [15, 0, 3] },
       { id: 'noah', ambient: 'amb_noah', pos: [8.5, 0, 12.5] },
       { id: 'dawn', ambient: 'amb_dawn', pos: [-8.6, 0, -25.4] },
+      // ── the city ──────────────────────────────────────────────────────
+      { id: 'msjackson', ambient: 'amb_msjackson', pos: [ROOMS.chips.x + 5.2, 0, ROOMS.chips.z + 3.0] },
+      { id: 'kali', ambient: 'amb_kali', pos: [ROOMS.chips.x + 3.4, 0, ROOMS.chips.z - 1.8] },
+      { id: 'bon', ambient: 'amb_bon', pos: [ROOMS.chips.x - 3.6, 0, ROOMS.chips.z + 2.4] },
+      { id: 'maki', ambient: 'amb_maki', pos: [ROOMS.kai.x - 3.2, 0, ROOMS.kai.z + 2.6] },
+      { id: 'coach', ambient: 'amb_coach', pos: [ROOMS.gym.x + 5.4, 0, ROOMS.gym.z + 4.4] },
+      { id: 'studentA', ambient: 'amb_student_a', pos: [CITY.x - 13.2, 0, 20] },
+      { id: 'studentB', ambient: 'amb_student_b', pos: [CITY.x + 13.2, 0, -14] },
+      { id: 'studentC', ambient: 'amb_student_c', pos: [CITY.x + 66, 0, 112] },
     ];
     for (const d of defs) {
       const char = this.makeCharacter(d.id);
@@ -312,6 +322,9 @@ export class Game {
     add('fountain', 'Фонтан', 'Fountain', this.world.landmarks['fountain'], 2.1, 2);
     add('gate', 'Ворота', 'Gate', this.world.landmarks['gate'], 1.7, 1);
     add('school', 'Школа', 'School', this.world.landmarks['school'], 12, 0);
+    add('cafe', 'Кафе «Пархуан»', 'Pahruan café', this.world.landmarks['sign_cafe'], 3.4, 3);
+    add('cityFountain', 'Фонтан', 'Fountain', this.world.landmarks['cityFountain'], 3.0, 3);
+    add('sign_arcade', 'Вывеска аркады', 'Arcade sign', this.world.landmarks['sign_arcade'], 3.0, 2);
   }
 
   private registerNotes() {
@@ -921,6 +934,65 @@ export class Game {
         this.ui.toast(ls({ ru: '«Весенний фестиваль: нужен фотограф» — читай в дневнике', en: '“Spring festival: photographer wanted” — see the journal' }), 3200);
         this.collectNote('n1', false);
         break;
+      // ── the city ────────────────────────────────────────────────────────
+      case 'cityGate':
+        void this.teleport('city', this.world.citySpawn.x, 0, this.world.citySpawn.z, Math.PI);
+        break;
+      case 'cityBack':
+        void this.teleport('yard', 0, 0, 28, Math.PI);
+        break;
+      case 'busStop':
+        void this.teleport('yard', 0, 0, 28, Math.PI);
+        this.ui.toast(ls({ ru: 'Автобус домчит до школы за пару минут.', en: 'The bus gets you to school in a couple of minutes.' }), 2600);
+        break;
+      case 'cityCenter':
+        this.ui.toast(ls({ ru: 'Пархуан. Четыре квартала, один фонтан и слишком много сплетен.', en: 'Pahruan. Four blocks, one fountain and far too much gossip.' }), 3000);
+        break;
+      case 'parkFountain':
+        this.ui.toast(ls({ ru: 'Вода шумит. Здесь хорошо молчать вдвоём.', en: 'The water hums. A good place to be quiet together.' }), 3000);
+        break;
+      case 'cafeDoor':
+        void this.teleport('cafe', ROOMS.cafe.x, 0, ROOMS.cafe.z + 3.4, Math.PI);
+        break;
+      case 'cafeExit':
+        void this.teleport('city', CITY.x - 21.6, 0, -30.8, Math.PI / 2);
+        break;
+      case 'storeDoor':
+        void this.teleport('store', ROOMS.store.x, 0, ROOMS.store.z + 3.4, Math.PI);
+        break;
+      case 'storeExit':
+        void this.teleport('city', CITY.x - 21.6, 0, -2.8, Math.PI / 2);
+        break;
+      case 'newsDoor':
+        void this.teleport('news', ROOMS.news.x, 0, ROOMS.news.z + 3.4, Math.PI);
+        break;
+      case 'newsExit':
+        void this.teleport('city', CITY.x - 21.6, 0, 27.2, Math.PI / 2);
+        break;
+      case 'gymDoor':
+        void this.teleport('gym', ROOMS.gym.x, 0, ROOMS.gym.z + 3.4, Math.PI);
+        break;
+      case 'gymExit':
+        void this.teleport('city', CITY.x + 21.6, 0, -30.8, -Math.PI / 2);
+        break;
+      case 'kaiDoor':
+        void this.teleport('kai', ROOMS.kai.x, 0, ROOMS.kai.z + 3.4, Math.PI);
+        break;
+      case 'kaiExit':
+        void this.teleport('city', CITY.x + 62, 0, 24.4, Math.PI);
+        break;
+      case 'chipsDoor':
+        void this.teleport('chips', ROOMS.chips.x, 0, ROOMS.chips.z + 3.4, Math.PI);
+        break;
+      case 'chipsExit':
+        void this.teleport('city', CITY.x + 62, 0, -97.6, Math.PI);
+        break;
+      case 'booksDoor':
+        this.ui.toast(ls({ ru: '«Книги и принты» закрыты — на двери записка: «вернусь в шесть».', en: '“Books & prints” is closed — a note says “back at six”.' }), 3000);
+        break;
+      case 'arcadeDoor':
+        this.ui.toast(ls({ ru: 'В аркаде грохочет автомат. Кажется, Бон опять обыгрывает Вана.', en: 'The arcade is thundering. Looks like Bon is beating Van again.' }), 3200);
+        break;
       case 'roofView':
         this.ui.toast(ls({ ru: 'Город внизу выглядит как схема. Дыши.', en: 'The city below looks like a diagram. Breathe.' }), 3000);
         break;
@@ -958,6 +1030,9 @@ export class Game {
     this.playerChar.group.visible = true;
     if (area === 'hall') this.audio.startMusic('day');
     if (area === 'roof') this.audio.startMusic('roof');
+    if (area === 'city' || area === 'cafe' || area === 'store' || area === 'gym' || area === 'news' || area === 'kai' || area === 'chips') {
+      this.audio.startMusic('day');
+    }
     await this.ui.fade(false, 420);
   }
 
@@ -1315,4 +1390,12 @@ const NPC_NAMES: Record<string, { ru: string; en: string }> = {
   van: { ru: 'Ван', en: 'Van' },
   noah: { ru: 'Ноа', en: 'Noah' },
   dawn: { ru: 'Дон', en: 'Dawn' },
+  bon: { ru: 'Бон', en: 'Bon' },
+  kali: { ru: 'Кали', en: 'Kali' },
+  msjackson: { ru: 'Миссис Джексон', en: 'Ms. Jackson' },
+  maki: { ru: 'Маки', en: 'Maki' },
+  coach: { ru: 'Тренер Ито', en: 'Coach Ito' },
+  studentA: { ru: 'Ученик', en: 'Student' },
+  studentB: { ru: 'Ученица', en: 'Student' },
+  studentC: { ru: 'Ученик', en: 'Student' },
 };

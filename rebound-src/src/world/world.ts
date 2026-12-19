@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import * as T from './textures';
 import { toonGradient } from './textures';
 import type { LString } from '../core/i18n';
+import { buildCity, CITY_SPAWN } from './city';
 
 export type Collider =
   | { kind: 'box'; x1: number; z1: number; x2: number; z2: number }
@@ -42,6 +43,7 @@ export class World {
   private mood: Mood = 'day';
   private hallLights: THREE.PointLight[] = [];
   spawn = new THREE.Vector3(0, 0, 24);
+  citySpawn = new THREE.Vector3(700, 0, 96);
   courtCenter = new THREE.Vector3(13, 0, 8);
   hoops: { rim: THREE.Vector3; board: THREE.Object3D; dir: number }[] = [];
   rooftopY = 13;
@@ -59,6 +61,14 @@ export class World {
     this.buildFence();
     this.buildTrees();
     this.buildProps();
+    buildCity(this);
+    this.spots['cityGate'] = {
+      id: 'cityGate',
+      pos: new THREE.Vector3(0, 0, 30.6),
+      label: { ru: 'Выйти в город', en: 'Walk into the city' },
+      radius: 2.6,
+    };
+    this.citySpawn = CITY_SPAWN.clone();
     this.buildPetals();
     this.setMood('day');
   }
