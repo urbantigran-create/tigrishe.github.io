@@ -26,6 +26,7 @@ const arg = (name, def) => {
 };
 
 const url = arg('url', 'http://localhost:5180/');
+const cdp = arg('cdp', '');          // attach to an already running Chromium instead of launching one
 const outDir = arg('out', 'captures');
 const width = Number(arg('width', '1280'));
 const height = Number(arg('height', '720'));
@@ -85,9 +86,15 @@ await preflight(url);
 
 let browser;
 try {
-  browser = await chromium.launch({
-    args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox'],
-  });
+  if (cdp) {
+    // Reuse a browser someone else started (npm run browser), keeps GPU/profile as is
+    browser = await chromium.connectOverCDP(cdp);
+    say(`подключился к ${cdp}`);
+  } else {
+    browser = await chromium.launch({
+      args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox'],
+    });
+  }
 } catch (error) {
   if (/executable doesn't exist|please run the following command|install/i.test(error.message)) {
     fail('Chromium для Playwright не установлен',
@@ -95,7 +102,8 @@ try {
   }
   throw error;
 }
-const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+const context = browser.contexts()[0] ?? (await browser.newContext());
+const page = await context.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
 
 page.on('console', (m) => {
   if (m.type() === 'error' || m.type() === 'warning') logs.push(`[${m.type()}] ${m.text()}`);
@@ -103,9 +111,11 @@ page.on('console', (m) => {
 page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message}`));
 page.on('requestfailed', (r) => logs.push(`[requestfailed] ${r.url()} ${r.failure()?.errorText ?? ''}`));
 
+const shotTimeout = Number(arg('shot-timeout', '60000'));
 const shot = async (name) => {
   const file = `${outDir}/${name}.png`;
-  await page.screenshot({ path: file });
+  // SwiftShader renders a frame in seconds, so the default 30 s is not enough
+  await page.screenshot({ path: file, timeout: shotTimeout });
   say(`saved ${file}`);
 };
 
@@ -113,6 +123,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 try {
   await page.goto(url, { waitUntil: 'load', timeout: 45000 });
+
+  // Without a GL stack the game shows its own "no WebGL2" screen and never boots.
+  const gl = await page.evaluate(() => Boolean(document.createElement('canvas').getContext('webgl2')));
+  if (!gl) {
+    await page.screenshot({ path: `${outDir}/00-no-webgl.png`, timeout: 15000 });
+    fail('в этом браузере нет WebGL2 — 3D-сцена не отрисуется',
+      `кадр сохранён в ${outDir}/00-no-webgl.png; для скриншотов игры нужен браузер с GPU (на своей машине: npx playwright install chromium)`, 3);
+  }
+
   await page.waitForFunction(() => Boolean(window.__game), null, { timeout: 45000 });
   await sleep(3000);
   await shot('01-menu');

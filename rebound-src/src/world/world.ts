@@ -168,6 +168,9 @@ export class World {
     cam.left = -46; cam.right = 46; cam.top = 46; cam.bottom = -46; cam.near = 1; cam.far = 180;
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.03;
+    // VSM gives soft, penumbra-like edges; radius is in texels of the shadow map
+    this.sun.shadow.radius = this.quality === 'ultra' ? 5 : 3;
+    this.sun.shadow.blurSamples = this.quality === 'ultra' ? 12 : 8;
     this.sun.target.position.set(4, 0, -2);
     this.root.add(this.sun, this.sun.target);
   }

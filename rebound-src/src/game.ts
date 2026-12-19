@@ -83,7 +83,11 @@ export class Game {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.04;
     this.renderer.shadowMap.enabled = this.save.settings.quality !== 'low';
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // r187 removed PCFSoftShadowMap: asking for it makes three fall back to
+    // PCFShadowMap and warn. VSM is the real soft-shadow option now, but its
+    // blur passes are expensive, so it is reserved for the ultra preset.
+    this.renderer.shadowMap.type =
+      this.save.settings.quality === 'ultra' ? THREE.VSMShadowMap : THREE.PCFShadowMap;
     T.setMaxAnisotropy(this.renderer.capabilities.getMaxAnisotropy());
     const host = document.getElementById('app')!;
     host.appendChild(this.renderer.domElement);

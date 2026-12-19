@@ -119,7 +119,7 @@ npx playwright install --with-deps chromium</code></pre>
       <p>Проверка одной командой (я запускаю её сам):</p>
       <pre><code>cd rebound-src &amp;&amp; npx playwright --version \
   &amp;&amp; node -e "require('playwright').chromium.launch().then(b=>b.close()).then(()=>console.log('BROWSER OK'))"</code></pre>
-      <p class="warn">Проверено: без платформы не выйдет, но причина не та, что кажется. Headless-Chromium из npm (<code>@sparticuz/chromium</code>) приносит с собой и NSS-библиотеки, и SwiftShader — бинарник грузится и стартует. Дальше он падает: дочерние процессы (zygote, renderer, network) не выживают в песочнице, а <code>--single-process</code> упирается в CHECK-трейп. Значит, нужен образ с браузером на уровне платформы, а не набор пакетов.</p>
+      <p class="note">Обновление: браузер всё-таки завёлся — headless-Chromium из npm (<code>@sparticuz/chromium</code>) приносит с собой NSS и SwiftShader, а живым его делают два флага: <code>--ozone-platform=headless</code> и <code>--enable-features=NetworkServiceInProcess</code>. WebGL2 работает через SwiftShader на CPU: пара кадров в секунду, для скриншотов хватает. Готовый образ платформы всё равно лучше — в нём будет GPU.</p>
       <div class="row"><button class="btn small" data-copy="apt">Скопировать apt-пакет</button></div>
     </article>
 

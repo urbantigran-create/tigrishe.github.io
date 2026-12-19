@@ -19,7 +19,8 @@
     "models": "python3 scripts/blender/head.py --all --render preview/blender --views 0,35 --glb preview/models",
     "models:one": "python3 scripts/blender/head.py",
     "blender": "scripts/blender/blender",
-    "assets:audit": "node scripts/assets-audit.mjs"
+    "assets:audit": "node scripts/assets-audit.mjs",
+    "browser": "node scripts/local-browser.mjs"
   },
   "dependencies": {
     "three": "0.187.0"

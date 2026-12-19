@@ -324,3 +324,31 @@ npm run capture -- --url http://localhost:5180/
 
 Скриншоты и `console.log` складываются в `captures/`. Папку коммитят — по ней видно, что происходит
 на экране, без пересказа.
+
+## Браузер в песочнице: запустился
+
+Третья попытка оказалась успешной, и не тем путём, что ожидался.
+
+`apt-get install` не работает вообще: списки пакетов пустые, `deb.debian.org` недоступен.
+Но `@sparticuz/chromium` из npm приносит не только бинарник, а ещё NSS и SwiftShader.
+Достаточно двух флагов, чтобы он ожил:
+
+```bash
+npm i --no-save @sparticuz/chromium
+npm run browser                     # распакует и запустит, напечатает CDP-адрес
+npm run capture -- --cdp http://127.0.0.1:9401 --url http://localhost:5180/
+```
+
+- `--ozone-platform=headless` — не нужен X11;
+- `--enable-features=NetworkServiceInProcess` — сетевой сервис в этом окружении падает как отдельный
+  процесс, внутри процесса работает.
+
+**WebGL2 есть.** `--use-angle`, `--use-gl`, `--disable-gpu` — наоборот, ломают EGL: без них ANGLE сам
+уходит в SwiftShader (`Vulkan 1.3.0 (SwiftShader Device (Subzero))`). Скорость — пара кадров в секунду,
+поэтому в `capture.mjs` таймаут скриншота поднят до 60 с (`--shot-timeout`).
+
+Первый прогон сразу нашёл настоящий баг: `THREE.PCFSoftShadowMap` в r187 удалён, three молча падал
+на `PCFShadowMap` и писал предупреждение. Теперь `PCFShadowMap` для обычных пресетов и `VSMShadowMap`
+(с `radius` и `blurSamples`) для `ultra` — там мягкая полутень стоит своих проходов размытия.
+
+Скриншоты прогона лежат в `captures/` — 11 кадров плюс `console.log` с предупреждениями.
