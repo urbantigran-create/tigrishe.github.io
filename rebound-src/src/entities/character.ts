@@ -10,7 +10,7 @@
  */
 import * as THREE from 'three';
 import { addOutline, canvasTexture, flat, ribbon, shirtTexture, teePrint, toon } from './anime';
-import { FaceAtlas, type Emotion } from './animeFace';
+import { FaceAtlas, type Emotion, type MouthShape } from './animeFace';
 import type { FaceStyle } from './animeFace';
 
 export type { Emotion };
@@ -57,6 +57,7 @@ export interface CharacterOptions {
   collar?: string;
   ribbon?: string;
   boots?: boolean;
+  freckles?: boolean;
 }
 
 const HEAD_R = 0.134;
@@ -101,6 +102,13 @@ export class Character {
   private shinL = new THREE.Group();
   private shinR = new THREE.Group();
   private faceMesh!: THREE.Mesh;
+  private mouthMesh!: THREE.Mesh;
+  private mouthShape: MouthShape = 'closed';
+  private baseMouth: MouthShape = 'closed';
+  private mouthTimer = 0;
+  private mouthFrame = 0;
+  private skirt: THREE.Mesh | null = null;
+  private lookPoint: THREE.Vector3 | null = null;
   private skullGroup!: THREE.Group;
   private face: FaceAtlas;
   private mouthless = true;
@@ -137,6 +145,8 @@ export class Character {
       mouth: '#a34a63',
       blush: '#ff8fa8',
       fang: false,
+      freckles: options.freckles,
+      glasses: options.glasses,
     };
     this.face = new FaceAtlas(options.hair + eye, style);
 
@@ -276,6 +286,7 @@ export class Character {
       skirtGeo.computeVertexNormals();
       const skirt = new THREE.Mesh(skirtGeo, toon(o.bottom, { doubleSide: true }));
       skirt.position.y = -0.16;
+      this.skirt = skirt;
       skirt.castShadow = true;
       addOutline(skirt, 0.026);
       this.hips.add(skirt);
@@ -543,6 +554,25 @@ export class Character {
     this.faceMesh.renderOrder = 2;
     this.faceMesh.frustumCulled = false;
     skullGroup.add(this.faceMesh);
+
+    // mouth: separate decal so it can actually move while speaking
+    const mouthGeo = new THREE.SphereGeometry(HEAD_R * 1.018, 24, 16, Math.PI / 2 - 0.34, 0.68, 1.72, 0.3);
+    mouthGeo.scale(0.97, 1.14, 0.94);
+    taperHead(mouthGeo);
+    const mouthMat = new THREE.MeshBasicMaterial({
+      map: this.face.mouth('closed'),
+      transparent: true,
+      depthWrite: false,
+      alphaTest: 0.02,
+      toneMapped: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -5,
+      polygonOffsetUnits: -5,
+    });
+    this.mouthMesh = new THREE.Mesh(mouthGeo, mouthMat);
+    this.mouthMesh.renderOrder = 3;
+    this.mouthMesh.frustumCulled = false;
+    skullGroup.add(this.mouthMesh);
   }
 
   private buildHair() {
@@ -710,10 +740,11 @@ export class Character {
           target.add(puff);
         }
         // forehead curls
-        for (let i = 0; i < 6; i++) {
-          const az = -0.9 + i * 0.36;
-          const curl = new THREE.Mesh(new THREE.SphereGeometry(HEAD_R * 0.2, 10, 8), i % 2 ? shadeM : hairM);
-          curl.position.copy(this.hp(az, 0.62, 1.12));
+        for (let i = 0; i < 7; i++) {
+          const az = -0.95 + i * 0.32;
+          const curl = new THREE.Mesh(new THREE.SphereGeometry(HEAD_R * 0.155, 10, 8), i % 2 ? shadeM : hairM);
+          curl.scale.set(1, 0.85, 0.7);
+          curl.position.copy(this.hp(az, 0.74 + (i % 2) * 0.06, 1.1));
           target.add(curl);
         }
         break;
@@ -767,23 +798,6 @@ export class Character {
         g.add(frame, lens);
       }
       g.add(strap);
-      this.skullGroup.add(g);
-    }
-
-    // round glasses (Dawn)
-    if (o.glasses) {
-      const g = new THREE.Group();
-      const frameM = flat('#2a3346');
-      for (const side of [-1, 1] as const) {
-        const lens = new THREE.Mesh(new THREE.TorusGeometry(0.031, 0.0042, 6, 20), frameM);
-        lens.position.set(side * 0.056, -0.004, 0.087);
-        lens.rotation.y = side * 0.16;
-        g.add(lens);
-      }
-      const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.005, 0.005), frameM);
-      bridge.position.set(0, 0.004, 0.092);
-      g.add(bridge);
-      g.position.set(0, HEAD_R * 0.05, 0.012);
       this.skullGroup.add(g);
     }
 
@@ -914,8 +928,32 @@ export class Character {
   }
 
   // ── expression ────────────────────────────────────────────────────────────
+  private mouthForEmotion(e: Emotion): MouthShape {
+    switch (e) {
+      case 'smile': return 'smile';
+      case 'laugh': return 'wide';
+      case 'surprise': return 'o';
+      case 'sad': return 'frown';
+      case 'shy': return 'soft';
+      case 'angry': return 'closed';
+      case 'smug': return 'smirk';
+      case 'soft': return 'soft';
+      default: return 'closed';
+    }
+  }
+
+  private setMouth(shape: MouthShape) {
+    if (this.mouthShape === shape || !this.mouthMesh) return;
+    this.mouthShape = shape;
+    const mat = this.mouthMesh.material as THREE.MeshBasicMaterial;
+    mat.map = this.face.mouth(shape);
+    mat.needsUpdate = true;
+  }
+
   setEmotion(e: Emotion) {
     this.emotion = e;
+    this.baseMouth = this.mouthForEmotion(e);
+    if (this.talkT <= 0) this.setMouth(this.baseMouth);
     if (this.faceMesh) {
       (this.faceMesh.material as THREE.MeshBasicMaterial).map = this.face.texture(e, this.blinkFor > 0);
       (this.faceMesh.material as THREE.MeshBasicMaterial).needsUpdate = true;
@@ -925,7 +963,7 @@ export class Character {
   setTalking(talking: boolean) {
     if (talking) {
       this.talkT = 0.001;
-      this.setEmotion(this.emotion === 'neutral' ? 'smile' : this.emotion);
+      this.mouthTimer = 0;
     }
   }
 
@@ -942,6 +980,11 @@ export class Character {
       requestAnimationFrame(anim);
     };
     anim();
+  }
+
+  /** Point the head (not the whole body) at something — used for eye contact. */
+  lookAtPoint(target: THREE.Vector3 | null) {
+    this.lookPoint = target;
   }
 
   faceTowards(target: THREE.Vector3, dt: number, rate = 6) {
@@ -1034,10 +1077,40 @@ export class Character {
       }
     }
 
-    // talking: a tiny head nod instead of a flapping 3D mouth (mouth lives in the decal)
+    // talking: lip-sync on the mouth decal + a small head bob
     if (this.talkT > 0) {
       this.talkT -= dt;
+      this.mouthTimer -= dt;
+      if (this.mouthTimer <= 0) {
+        this.mouthTimer = 0.06 + Math.random() * 0.085;
+        const frames: MouthShape[] = ['open', 'soft', 'wide', 'open', 'soft', 'o'];
+        this.mouthFrame = (this.mouthFrame + 1) % frames.length;
+        this.setMouth(frames[this.mouthFrame]);
+      }
       this.head.rotation.x += Math.sin(this.t * 26) * 0.012;
+      if (this.talkT <= 0) this.setMouth(this.baseMouth);
+    }
+
+    // head tracks the player within human limits
+    if (this.lookPoint) {
+      const dx = this.lookPoint.x - this.group.position.x;
+      const dz = this.lookPoint.z - this.group.position.z;
+      const dy = this.lookPoint.y - (this.group.position.y + this.height * 0.9);
+      const worldYaw = Math.atan2(dx, dz);
+      let rel = worldYaw - this.group.rotation.y;
+      while (rel > Math.PI) rel -= Math.PI * 2;
+      while (rel < -Math.PI) rel += Math.PI * 2;
+      const wantYaw = THREE.MathUtils.clamp(rel, -0.75, 0.75);
+      const wantPitch = THREE.MathUtils.clamp(Math.atan2(dy, Math.hypot(dx, dz)), -0.35, 0.35);
+      this.head.rotation.y += (wantYaw - this.head.rotation.y) * Math.min(1, dt * 7);
+      this.head.rotation.x += (-wantPitch - this.head.rotation.x) * Math.min(1, dt * 6);
+    }
+
+    // cloth: skirt swings behind the hips
+    if (this.skirt) {
+      const target = -Math.min(0.22, speed * 0.045) - Math.sin(this.phase * 2) * 0.02 * walk;
+      this.skirt.rotation.x += (target - this.skirt.rotation.x) * Math.min(1, dt * 6);
+      this.skirt.rotation.z = Math.sin(this.phase * 0.8) * 0.03 * (0.4 + walk);
     }
   }
 

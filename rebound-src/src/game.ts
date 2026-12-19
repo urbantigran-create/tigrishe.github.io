@@ -1257,6 +1257,8 @@ export class Game {
       if (dist < 4.5 && !this.dialogue.active && (this.basket.active === false)) {
         npc.char.faceTowards(this.player.pos, dt, 3.2);
       }
+      // eye contact: the head follows the player even when the body does not turn
+      npc.char.lookAtPoint(dist < 9 ? this.player.pos : null);
       npc.char.update(dt, false, 0);
     }
   }

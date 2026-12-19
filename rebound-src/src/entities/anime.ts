@@ -21,6 +21,21 @@ export function toon(color: string, opts: { doubleSide?: boolean; map?: THREE.Te
       map: opts.map ?? null,
       side: opts.doubleSide ? THREE.DoubleSide : THREE.FrontSide,
     });
+    // Soft fresnel rim on the silhouette — the thing that reads as "Genshin lighting".
+    m.onBeforeCompile = (shader) => {
+      shader.uniforms.uRimColor = { value: new THREE.Color(0xbfe4ff) };
+      shader.uniforms.uRimStrength = { value: 0.34 };
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 uRimColor;\nuniform float uRimStrength;')
+        .replace('#include <tonemapping_fragment>', `
+          {
+            float rim = 1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
+            rim = pow(rim, 3.2);
+            gl_FragColor.rgb += uRimColor * rim * uRimStrength;
+          }
+          #include <tonemapping_fragment>`);
+    };
+    m.customProgramCacheKey = () => 'toon-rim';
     matCache.set(key, m);
   }
   return m;

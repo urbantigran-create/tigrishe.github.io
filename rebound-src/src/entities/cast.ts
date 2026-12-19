@@ -17,8 +17,9 @@ export const CHAR_LOOKS: Record<string, CharacterOptions> = {
   chips: {
     skin: '#7d4b34', hair: '#241f24', hairShade: '#3a3238', hairHighlight: '#4a4048',
     hairStyle: 'long', top: '#2b2b31', bottom: '#22232a', shoes: '#5d3a26', sole: '#e8dcc8',
+    freckles: true,
     accent: '#8c9a5c', outfit: 'jacket', sleeve: 'long', pants: true, boots: true,
-    headphones: 'neck', eye: '#b07a3f', eyeDark: '#5c3620',
+    headphones: 'neck', eye: '#c8a13c', eyeDark: '#6d4d18',
     height: 1.87, build: 1.05,
   },
   // Mimi Rose — pink bob, cream blouse, pink skirt, shopping bag.
@@ -27,7 +28,7 @@ export const CHAR_LOOKS: Record<string, CharacterOptions> = {
     hairStyle: 'bob', top: '#f8ecd6', bottom: '#f0a4bc', accent: '#f8ecd6',
     shoes: '#c08a58', sole: '#f4e6d0', outfit: 'blouse', sleeve: 'long', skirt: true, bareLegs: true,
     socks: '#fdfbf6', sockStripe: '#f0b9cc', collar: '#f8ecd6', ribbon: '#e35d7a', bow: '#fdfbf6',
-    bag: '#f6eedb', eye: '#e7739c', eyeDark: '#8c3a5c', height: 1.6,
+    bag: '#f6eedb', eye: '#5fae86', eyeDark: '#2f6b4a', height: 1.6,
   },
   // Van Morozov — black cap, orange plaid overshirt, red sneakers.
   van: {

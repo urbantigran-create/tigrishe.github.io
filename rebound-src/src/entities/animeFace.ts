@@ -23,6 +23,8 @@ export interface FaceStyle {
   mouth: string;
   blush: string;
   fang?: boolean;
+  freckles?: boolean;
+  glasses?: boolean;
 }
 
 const SIZE = 512;
@@ -345,7 +347,53 @@ export function paintFace({ emotion, blink, style }: FacePaintOptions): HTMLCanv
     );
   }
 
-  drawMouth(ctx, 256, 356, style, { ...spec.mouth, w: spec.mouth.w * 1.15, fang: style.fang && spec.mouth.open });
+  // the mouth lives on its own decal (see paintMouth) so it can move when speaking
+
+  // round glasses: drawn, not modelled — crisp from every angle
+  if (style.glasses) {
+    ctx.strokeStyle = '#22202b';
+    ctx.lineWidth = 6;
+    for (const side of [-1, 1] as const) {
+      ctx.beginPath();
+      ctx.ellipse(256 + side * eyeDX, eyeY - 4, 62, 56, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      // glass tint
+      ctx.fillStyle = 'rgba(180,220,255,.10)';
+      ctx.fill();
+      // highlight streak
+      ctx.strokeStyle = 'rgba(255,255,255,.55)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(256 + side * eyeDX - 12, eyeY - 18, 34, Math.PI * 1.05, Math.PI * 1.45);
+      ctx.stroke();
+      ctx.strokeStyle = '#22202b';
+      ctx.lineWidth = 6;
+    }
+    ctx.beginPath();
+    ctx.moveTo(256 - 23, eyeY - 16);
+    ctx.quadraticCurveTo(256, eyeY - 26, 256 + 23, eyeY - 16);
+    ctx.stroke();
+  }
+
+  // freckles (Chips is covered in them in the webtoon)
+  if (style.freckles) {
+    ctx.fillStyle = rgba(shade(style.skin, -0.22), 0.55);
+    let seed = 7;
+    const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+    for (let i = 0; i < 26; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const x = 256 + side * (96 + rnd() * 84);
+      const y = 286 + rnd() * 66;
+      ctx.beginPath();
+      ctx.arc(x, y, 1.4 + rnd() * 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let i = 0; i < 8; i++) {
+      ctx.beginPath();
+      ctx.arc(240 + rnd() * 32, 306 + rnd() * 12, 1.3 + rnd(), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
 
   // cheek/jaw soft shadow
   const jaw = ctx.createLinearGradient(0, 380, 0, 470);
@@ -358,10 +406,50 @@ export function paintFace({ emotion, blink, style }: FacePaintOptions): HTMLCanv
   return canvas;
 }
 
+export type MouthShape = 'closed' | 'soft' | 'open' | 'wide' | 'smile' | 'frown' | 'smirk' | 'o';
+
+const MOUTH_SPECS: Record<MouthShape, MouthSpec> = {
+  closed: { w: 34, h: 8, curve: 0.15, open: false },
+  soft: { w: 44, h: 14, curve: 0.45, open: false },
+  open: { w: 44, h: 20, curve: 0.35, open: true },
+  wide: { w: 50, h: 26, curve: 0.55, open: true, teeth: true },
+  smile: { w: 52, h: 16, curve: 0.8, open: false },
+  frown: { w: 34, h: 10, curve: -0.55, open: false },
+  smirk: { w: 46, h: 13, curve: 0.35, open: false },
+  o: { w: 26, h: 24, curve: 0.1, open: true },
+};
+
+/** Mouth decal canvas (192x96). The patch geometry maps it centred on the mouth. */
+export function paintMouth(style: FaceStyle, shape: MouthShape): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = 192;
+  canvas.height = 96;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, 192, 96);
+  const spec = MOUTH_SPECS[shape] ?? MOUTH_SPECS.closed;
+  drawMouth(ctx, 96, 46, style, { ...spec, w: spec.w * 0.72, h: spec.h * 0.62, fang: style.fang && spec.open });
+  return canvas;
+}
+
 /** Cached CanvasTexture per character + emotion + blink state. */
 export class FaceAtlas {
   private cache = new Map<string, THREE.Texture>();
+  private mouthCache = new Map<string, THREE.Texture>();
   constructor(private key: string, private style: FaceStyle) {}
+
+  /** Mouth decal texture for a lip-sync frame. */
+  mouth(shape: MouthShape): THREE.Texture {
+    let tex = this.mouthCache.get(shape);
+    if (!tex) {
+      tex = new THREE.CanvasTexture(paintMouth(this.style, shape));
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = false;
+      this.mouthCache.set(shape, tex);
+    }
+    return tex;
+  }
 
   texture(emotion: Emotion, blink = false): THREE.Texture {
     const id = `${emotion}${blink ? '_b' : ''}`;
@@ -381,6 +469,8 @@ export class FaceAtlas {
 
   dispose() {
     for (const tex of this.cache.values()) tex.dispose();
+    for (const tex of this.mouthCache.values()) tex.dispose();
     this.cache.clear();
+    this.mouthCache.clear();
   }
 }
