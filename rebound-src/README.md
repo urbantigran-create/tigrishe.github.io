@@ -274,3 +274,27 @@ npm run blender -- -b --python path/to/script.py -- --any args
 
 Что игнорируется: флаги, которым нужен полноценный движок, — `--render-frame`, вьюпорт,
 EEVEE, `--background` с `--window-geometry`. Рендер — только Cycles на CPU.
+
+## Куда класть ассеты
+
+Четыре папки в `public/assets/` — это точки входа для внешних файлов. Vite копирует их в сборку как есть,
+поэтому путь в игре всегда относительный: `./assets/models/character_noah.glb`.
+
+```
+public/assets/
+  textures/   бесшовные тайлы: asphalt, brick, plaster, parquet, fabric, grass
+  models/     .glb в метрах, Y вверх, лицо в +Z, ступни на y = 0
+  hdri/       equirectangular .hdr/.exr 2:1: sunset_2k, day_2k, roof_1k
+  fonts/      .woff2 с кириллицей + LICENSE.txt рядом
+```
+
+В каждой папке лежит `README.md` с соглашениями и приоритетами, а в `assets/CREDITS.md` — таблица
+источников и лицензий. Проверить, что файлы подходят, можно одной командой:
+
+```bash
+npm run assets:audit
+```
+
+Скрипт обходит папки и сообщает: формат не тот (`.fbx` вместо `.glb`), вес выше лимита
+(текстура 8 МБ, модель 12 МБ, шрифт 800 КБ), у шрифта нет лицензии, картинка не степень двойки,
+модель тяжелее разумного. Код возврата 1, если есть что поправить, — можно вешать в CI.
