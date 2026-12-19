@@ -419,9 +419,18 @@ pip install --break-system-packages trimesh scikit-image scipy
 
 ```bash
 cd rebound-src
-python3 scripts/blender/mh-fetch.py --base --rig --target macrodetails/caucasian-male-young
-python3 scripts/blender/mh.py --char kai --render preview/mh/out --views 0,40,180
+bash scripts/blender/mh-fetch-cast.sh    # или npm run mh:fetch:cast — качает базу, риг и все морфы каста
+npm run mh:build                          # 14 тел: морфы → меш → скелет → GLB → квантование
+npm run mh:probe                          # проверка: скелет, веса, UV, деформация (пишет docs/MH-RIG.md)
+npm run mh:body                           # проверка позы: руки опущены, шаг есть, стопа на полу
+npm run mh:lineup                         # рендер всего каста в позе игры → preview/mh/cast-lineup.png
 ```
+
+Что получается на выходе `npm run mh:build`:
+
+- `preview/mh/glb/<id>.glb` — сырые из Blender: 14 517 вершин, 26 756 треугольников, 163 кости;
+- `public/models/mh/<id>.glb` — те же тела после `gltf-transform` (квантование, ~520 КБ каждое);
+  это и есть готовые тела для игры, 14 файлов на весь каст.
 
 Что приходит:
 
@@ -436,7 +445,28 @@ python3 scripts/blender/mh.py --char kai --render preview/mh/out --views 0,40,18
 собирается сложением: база + вес × таргет. Именно так и работает `scripts/blender/mh.py`.
 Готовые файлы кешируются в `preview/mh/` (папка в `.gitignore`), в git они не попадают.
 
-Грабли, уже собранные на этом пути: OBJ приходит в **Y-up и дециметрах**, таргеты живут в той же
-системе, поэтому применять их нужно **до** поворота в Z-up, иначе тело размазывает по ширине;
-`base.obj` тянется только через `git/blobs/<sha>` (contents API отдаёт пустое тело для файлов
-больше мегабайта); рендер-камера в 85 мм на 4.2 м кадрирует только торс.
+Грабли, уже собранные на этом пути:
+
+- OBJ приходит в **Y-up и дециметрах**, таргеты живут в той же системе, поэтому применять их нужно
+  **до** поворота в Z-up, иначе тело размазывает по ширине;
+- `base.obj` тянется только через `git/blobs/<sha>` (contents API отдаёт пустое тело для файлов
+  больше мегабайта); рендер-камера в 85 мм на 4.2 м кадрирует только торс;
+- рост надо мерить по вершинам **тела**, а не всего файла: служебные поверхности торчат выше
+  макушки и «съедали» 4 см роста у каждого персонажа;
+- имена костей в Blender точечные (`upperarm01.L`), а three.js при загрузке вырезает точки
+  (`upperarm01L`) — отсюда разные имена в `mh.py` и `src/entities/mhBody.ts`;
+- оси у MakeHuman у каждой кости свои, поэтому и в Blender, и в игре поза задаётся **мировыми**
+  осями с пересчётом `q_local = q_rest⁻¹ · R · q_rest`. Прямое `bone.rotation.x` даёт мусор;
+- `gltf-transform optimize` по умолчанию выкидывает `TEXCOORD_0` (на UV ещё ничего не ссылается)
+  и упрощает меш на ~15 % — для скиннинга это брак, нужны `--prune-attributes false --simplify false`.
+
+## Каркасы каста: что где лежит
+
+| файл | что это |
+| --- | --- |
+| `public/models/mh/*.glb` | 14 готовых тел: скелет 163 кости, skin weights ≤ 4 на вершину, UV, квантование |
+| `src/entities/mhBody.ts` | загрузчик + поза (`HumanBody.load`, `pose(dt, moving, speed)`) для игры |
+| `docs/MH-GEOMETRY.md` | скан базовой геометрии: топология, UV, симметрия, служебные группы |
+| `docs/MH-RIG.md` | скелет и таблица по каждому телу (генерируется `npm run mh:probe`) |
+| `scripts/mh-probe.ts` | грузит все GLB настоящим `GLTFLoader` и проверяет скиннинг |
+| `scripts/body-probe.ts` | проверяет позу: кисти у бёдер, шаг, стопа не проваливается |

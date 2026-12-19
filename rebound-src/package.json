@@ -25,12 +25,21 @@
     "body": "python3 scripts/blender/body.py --all --render preview/body --glb preview/models",
     "body:one": "python3 scripts/blender/body.py --char kai --render preview/body --closeup",
     "mh:fetch": "python3 scripts/blender/mh-fetch.py --base --rig --target macrodetails/caucasian-male-young",
-    "mh": "python3 scripts/blender/mh.py --char kai --render preview/mh/out --views 0,40,180 --glb preview/models"
+    "mh": "python3 scripts/blender/mh.py --char kai --rig --render preview/mh/out --views 215,180 --glb preview/models/mh/kai.glb",
+    "mh:fetch:cast": "bash scripts/blender/mh-fetch-cast.sh",
+    "mh:build": "python3 scripts/blender/mh.py --all --rig --out preview/mh/glb && node scripts/mh-bake.mjs",
+    "mh:bake": "node scripts/mh-bake.mjs",
+    "mh:probe": "tsx scripts/mh-probe.ts --markdown docs/MH-RIG.md",
+    "mh:body": "tsx scripts/body-probe.ts",
+    "mh:lineup": "python3 scripts/blender/mh.py --all --lineup preview/mh/cast-lineup.png --samples 30 --res 2100"
   },
   "dependencies": {
     "three": "0.187.0"
   },
   "devDependencies": {
+    "@gltf-transform/cli": "^4.5.1",
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
     "@napi-rs/canvas": "^1.2.1",
     "@types/jsdom": "^30.0.0",
     "@types/three": "^0.187.0",
