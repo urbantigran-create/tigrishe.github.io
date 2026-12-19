@@ -13,7 +13,8 @@
     "smoke:dom": "tsx scripts/dom-smoke.ts",
     "test": "tsx scripts/smoke.ts && tsx scripts/dom-smoke.ts",
     "city:probe": "tsx scripts/city-probe.ts",
-    "preview:city": "tsx scripts/render-city.ts"
+    "preview:city": "tsx scripts/render-city.ts",
+    "camera:probe": "tsx scripts/camera-probe.ts"
   },
   "dependencies": {
     "three": "0.187.0"

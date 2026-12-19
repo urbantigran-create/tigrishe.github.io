@@ -122,8 +122,8 @@ export function buildCity(world: World): void {
   const landmarks = world.landmarks;
   const CX = CITY.x;
 
-  const boxCollider = (x1: number, z1: number, x2: number, z2: number) => {
-    colliders.push({ kind: 'box', x1: Math.min(x1, x2), z1: Math.min(z1, z2), x2: Math.max(x1, x2), z2: Math.max(z1, z2) });
+  const boxCollider = (x1: number, z1: number, x2: number, z2: number, h?: number) => {
+    colliders.push({ kind: 'box', x1: Math.min(x1, x2), z1: Math.min(z1, z2), x2: Math.max(x1, x2), z2: Math.max(z1, z2), h });
   };
 
   const add = (o: THREE.Object3D) => {
@@ -224,7 +224,7 @@ export function buildCity(world: World): void {
     body.castShadow = true;
     add(body);
     box(w + 0.5, 0.4, d + 0.5, toon('#c8c2b6'), x, h + 0.15, z);
-    boxCollider(x - w / 2, z - d / 2, x + w / 2, z + d / 2);
+    boxCollider(x - w / 2, z - d / 2, x + w / 2, z + d / 2, h);
   }
 
   for (const b of blocks) {
@@ -242,7 +242,7 @@ export function buildCity(world: World): void {
       const bw = 1.4 + (i % 2) * 0.9;
       box(bw, 1.1, bw, toon('#b6b0a5'), b.x + (i ? 2.4 : -2.8), b.h + 0.9, b.z + (i ? -1.6 : 1.4));
     }
-    boxCollider(b.x - b.w / 2, b.z - b.d / 2, b.x + b.w / 2, b.z + b.d / 2);
+    boxCollider(b.x - b.w / 2, b.z - b.d / 2, b.x + b.w / 2, b.z + b.d / 2, b.h);
   }
 
   // ── shopfronts with signs and door spots ──────────────────────────────
@@ -337,7 +337,7 @@ export function buildCity(world: World): void {
     body.position.set(x, 3.2, z);
     body.castShadow = true;
     add(body);
-    boxCollider(x - 6.5, z - 5.5, x + 6.5, z + 5.5);
+    boxCollider(x - 6.5, z - 5.5, x + 6.5, z + 5.5, 9.8);
     // roof
     const roof = new THREE.Mesh(new THREE.ConeGeometry(9.4, 3.4, 4), toon(spec.roof));
     roof.position.set(x, 8.1, z);
@@ -402,7 +402,7 @@ export function buildCity(world: World): void {
   bowl.position.set(parkX, 3.3, parkZ);
   add(bowl);
   landmarks['cityFountain'] = basin;
-  colliders.push({ kind: 'circle', x: parkX, z: parkZ, r: 7.8 });
+  colliders.push({ kind: 'circle', x: parkX, z: parkZ, r: 7.8, h: 3.6 });
   spots['parkFountain'] = {
     id: 'parkFountain',
     pos: new THREE.Vector3(parkX, 0, parkZ + 8.6),
@@ -429,7 +429,7 @@ export function buildCity(world: World): void {
     g.rotation.y = ry;
     g.traverse((o) => { o.castShadow = true; });
     add(g);
-    colliders.push({ kind: 'circle', x, z, r: 1.1 });
+    colliders.push({ kind: 'circle', x, z, r: 1.1, h: 0.95 });
   };
   for (const [x, z, ry] of [
     [parkX - 12, parkZ + 12, 0.4], [parkX + 12, parkZ + 12, -0.4],
@@ -448,7 +448,7 @@ export function buildCity(world: World): void {
       blob.castShadow = true;
       add(blob);
     }
-    colliders.push({ kind: 'circle', x, z, r: 0.5 * s });
+    colliders.push({ kind: 'circle', x, z, r: 0.5 * s, h: 5.4 * s });
   };
   for (const [x, z, s] of [
     [parkX - 26, parkZ - 20, 1.05], [parkX + 26, parkZ - 20, 0.95], [parkX - 26, parkZ + 20, 1.0],
@@ -468,7 +468,7 @@ export function buildCity(world: World): void {
     const glow = new THREE.PointLight(0xffe0a0, 0.6, 9, 2);
     glow.position.set(x, 5.2, z);
     add(glow);
-    colliders.push({ kind: 'circle', x, z, r: 0.35 });
+    colliders.push({ kind: 'circle', x, z, r: 0.35, h: 5.4 });
   };
   for (let i = -3; i <= 3; i++) {
     lamp(CX - 11, i * 26);
@@ -492,7 +492,7 @@ export function buildCity(world: World): void {
     g.position.set(x, 0, z);
     g.rotation.y = ry;
     add(g);
-    colliders.push({ kind: 'circle', x, z, r: 0.3 });
+    colliders.push({ kind: 'circle', x, z, r: 0.3, h: 4.3 });
   };
   trafficLight(CX - 10.4, 13, 0);
   trafficLight(CX + 10.4, -13, Math.PI);
@@ -525,8 +525,7 @@ export function buildCity(world: World): void {
     g.rotation.y = ry;
     g.traverse((o) => { o.castShadow = true; });
     add(g);
-    const r = 2.4;
-    colliders.push({ kind: 'circle', x, z, r });
+    colliders.push({ kind: 'circle', x, z, r: 2.4, h: 1.7 });
   };
   car(CX - 5.6, 40, 0, '#c85a4e');
   car(CX - 5.6, 62, 0, '#4a6fa8');
@@ -578,7 +577,7 @@ export function buildCity(world: World): void {
   bus.position.set(CX - 6.4, 0, 108);
   bus.traverse((o) => { o.castShadow = true; });
   add(bus);
-  colliders.push({ kind: 'box', x1: CX - 7.9, z1: 103, x2: CX - 4.9, z2: 113 });
+  colliders.push({ kind: 'box', x1: CX - 7.9, z1: 103, x2: CX - 4.9, z2: 113, h: 3.2 });
 
   spots['busStop'] = {
     id: 'busStop',
@@ -597,7 +596,7 @@ export function buildCity(world: World): void {
     face.position.set(x + Math.sin(ry) * 0.42, 1.05, z + Math.cos(ry) * 0.42);
     face.rotation.y = ry;
     add(face);
-    colliders.push({ kind: 'box', x1: x - 0.7, z1: z - 0.7, x2: x + 0.7, z2: z + 0.7 });
+    colliders.push({ kind: 'box', x1: x - 0.7, z1: z - 0.7, x2: x + 0.7, z2: z + 0.7, h: 2.0 });
   };
   vending(CX - 13.4, -18, Math.PI / 2, '#d9544e');
   vending(CX - 13.4, -20.2, Math.PI / 2, '#3f7fd0');
@@ -607,7 +606,7 @@ export function buildCity(world: World): void {
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.9, 12), toon('#4a6b52'));
     body.position.set(x, 0.45, z);
     add(body);
-    colliders.push({ kind: 'circle', x, z, r: 0.4 });
+    colliders.push({ kind: 'circle', x, z, r: 0.4, h: 0.95 });
   };
   for (const [x, z] of [[CX - 12.6, -30], [CX + 12.6, -12], [CX - 12.6, 30], [parkX + 8, parkZ + 22]] as [number, number][]) bin(x, z);
 
@@ -1018,6 +1017,15 @@ function buildRoom(
     light.position.set(dx, H - 0.5, 0);
     room.add(light);
   }
+
+  const wallH = H;
+  world.colliders.push(
+    { kind: 'box', x1: ox - W / 2, z1: oz - D / 2 - 0.2, x2: ox + W / 2, z2: oz - D / 2 + 0.2, h: wallH },
+    { kind: 'box', x1: ox - W / 2 - 0.2, z1: oz - D / 2, x2: ox - W / 2 + 0.2, z2: oz + D / 2, h: wallH },
+    { kind: 'box', x1: ox + W / 2 - 0.2, z1: oz - D / 2, x2: ox + W / 2 + 0.2, z2: oz + D / 2, h: wallH },
+    { kind: 'box', x1: ox - W / 2, z1: oz + D / 2 - 0.2, x2: ox - 3, z2: oz + D / 2 + 0.2, h: wallH },
+    { kind: 'box', x1: ox + 3, z1: oz + D / 2 - 0.2, x2: ox + W / 2, z2: oz + D / 2 + 0.2, h: wallH },
+  );
 
   room.position.set(ox, 0, oz);
   spec.props?.(room, 0, 0);

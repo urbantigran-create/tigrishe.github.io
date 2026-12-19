@@ -5,8 +5,8 @@ import type { LString } from '../core/i18n';
 import { buildCity, CITY_SPAWN } from './city';
 
 export type Collider =
-  | { kind: 'box'; x1: number; z1: number; x2: number; z2: number }
-  | { kind: 'circle'; x: number; z: number; r: number };
+  | { kind: 'box'; x1: number; z1: number; x2: number; z2: number; h?: number }
+  | { kind: 'circle'; x: number; z: number; r: number; h?: number };
 
 export interface WorldSpot {
   id: string;

@@ -1,0 +1,169 @@
+/**
+ * Camera orbit probe.
+ *
+ *   npx tsx scripts/camera-probe.ts
+ *
+ * Boots the real Game in jsdom and checks the thing players feel immediately:
+ * dragging must orbit the camera *around the character*, geometry may only pull
+ * the boom closer, never slide the camera off to the side, and the camera must
+ * never sink into the floor or end up inside the character.
+ */
+import { JSDOM } from 'jsdom';
+import { createCanvas } from '@napi-rs/canvas';
+import * as THREE from 'three';
+
+const realSetTimeout = globalThis.setTimeout.bind(globalThis);
+const sleep = (ms = 0) => new Promise<void>((r) => realSetTimeout(r, ms));
+
+const dom = new JSDOM(
+  `<!doctype html><html><head></head><body>
+     <div id="app"></div><div id="ui"></div>
+     <div id="boot"><i id="bootFill"></i><div id="bootStatus"></div></div>
+   </body></html>`,
+  { pretendToBeVisual: true, url: 'http://localhost/rebound/' },
+);
+const { window } = dom;
+const g = globalThis as unknown as Record<string, unknown>;
+g.window = window;
+g.document = window.document;
+Object.defineProperty(globalThis, 'navigator', { value: window.navigator, configurable: true });
+g.HTMLElement = window.HTMLElement;
+g.HTMLInputElement = window.HTMLInputElement;
+g.HTMLCanvasElement = window.HTMLCanvasElement;
+g.localStorage = window.localStorage;
+g.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+(window as unknown as { matchMedia: typeof globalThis.matchMedia }).matchMedia = g.matchMedia as never;
+g.devicePixelRatio = 1;
+(window as unknown as { devicePixelRatio: number }).devicePixelRatio = 1;
+g.setTimeout = ((fn: () => void, ms = 0) => realSetTimeout(fn, Math.min(Math.ceil(ms * 0.02), 25))) as never;
+(window as unknown as { setTimeout: unknown }).setTimeout = g.setTimeout;
+
+const rafQueue: ((t: number) => void)[] = [];
+g.requestAnimationFrame = ((cb: (t: number) => void) => { rafQueue.push(cb); return rafQueue.length; }) as never;
+(window as unknown as { requestAnimationFrame: unknown }).requestAnimationFrame = g.requestAnimationFrame;
+
+function makeCanvas(w: number, h: number) {
+  const c = createCanvas(w, h) as unknown as Record<string, unknown>;
+  c.style = {};
+  c.addEventListener = () => {};
+  c.removeEventListener = () => {};
+  c.classList = { add() {}, remove() {}, toggle() {} };
+  c.clientWidth = w;
+  c.clientHeight = h;
+  c.getBoundingClientRect = () => ({ left: 0, top: 0, width: w, height: h, right: w, bottom: h });
+  return c as unknown as HTMLCanvasElement;
+}
+const origCreateElement = window.document.createElement.bind(window.document);
+(window.document as unknown as { createElement: (t: string, o?: unknown) => HTMLElement }).createElement = ((tag: string, opts?: unknown) => {
+  if (String(tag).toLowerCase() === 'canvas') return makeCanvas(1280, 720);
+  return origCreateElement(tag, opts as never);
+}) as never;
+window.document.getElementById('app')!.appendChild = (() => window.document.getElementById('app')) as never;
+
+const { setRendererFactory } = await import('../src/core/renderer');
+setRendererFactory((() => ({
+  domElement: makeCanvas(1280, 720),
+  shadowMap: { enabled: true, type: 0 },
+  outputColorSpace: '',
+  toneMapping: 0,
+  toneMappingExposure: 1,
+  capabilities: { getMaxAnisotropy: () => 4 },
+  setPixelRatio() {},
+  setSize() {},
+  compile() {},
+  render() {},
+  setAnimationLoop() {},
+  setClearColor() {},
+  dispose() {},
+})) as never);
+
+const { Game } = await import('../src/game');
+const game = new Game() as unknown as Record<string, any>;
+game.save.settings.voice = false;
+
+const boot = game.boot();
+for (let i = 0; i < 200; i++) {
+  await sleep(1);
+  rafQueue.shift()?.(performance.now());
+  if (!window.document.getElementById('boot')) break;
+}
+await boot;
+
+let ok = 0;
+let failed = 0;
+const check = (name: string, pass: boolean, detail = '') => {
+  if (pass) { ok++; console.log(`  ok   ${name}${detail ? ` (${detail})` : ''}`); }
+  else { failed++; console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`); }
+};
+
+// enter free play: the chapter awaits dialogue, so pump frames until it settles
+void game.startChapter(0);
+for (let i = 0; i < 900; i++) {
+  await sleep(0);
+  game.tick(1 / 60);
+  if (game.dialogue.active) game.dialogue.advance();
+  if (game.mode === 'play' && !game.dialogue.active && game.player && i > 30) break;
+}
+const settle = (frames = 40) => { for (let i = 0; i < frames; i++) game.tick(1 / 60); };
+
+const cam = () => game.rig.camera.position as { x: number; y: number; z: number };
+const playerPos = () => game.player.pos as { x: number; y: number; z: number };
+const azimuth = () => {
+  const c = cam();
+  const p = playerPos();
+  return Math.atan2(c.x - p.x, c.z - p.z);
+};
+const distance = () => {
+  const c = cam();
+  const p = playerPos();
+  return Math.hypot(c.x - p.x, c.z - p.z);
+};
+
+// ── 1. dragging orbits the camera around the character ────────────────────
+settle(60);
+const a0 = azimuth();
+const d0 = distance();
+game.rig.applyLook(new THREE.Vector2(-0.8, 0));
+settle(45);
+const a1 = azimuth();
+const d1 = distance();
+const turned = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0));
+check('drag turns the camera around the character', Math.abs(Math.abs(turned) - 0.8) < 0.26, `${turned.toFixed(2)} rad`);
+check('orbit keeps the same distance in the open', Math.abs(d1 - d0) < 0.9, `${d0.toFixed(2)} → ${d1.toFixed(2)} m`);
+check('camera never sits inside the character', d1 > 1.6, `${d1.toFixed(2)} m`);
+
+// ── 2. a full 360° sweep stays a circle ───────────────────────────────────
+const radii: number[] = [];
+for (let i = 0; i < 8; i++) {
+  game.rig.applyLook(new THREE.Vector2(-0.785, 0));
+  settle(20);
+  radii.push(distance());
+}
+const spread = Math.max(...radii) - Math.min(...radii);
+check('360° sweep stays on one circle', spread < 1.3, `radius spread ${spread.toFixed(2)} m`);
+
+// ── 3. next to a building the boom shortens, the orbit still works ────────
+game.player.setPosition(677, 0, -34);
+game.player.faceYaw(Math.PI);
+game.rig.setFollow(new THREE.Vector3(677, 1.35, -34), true);
+settle(30);
+const wallA0 = azimuth();
+game.rig.applyLook(new THREE.Vector2(-0.8, 0));
+settle(45);
+const wallA1 = azimuth();
+const wallTurn = Math.atan2(Math.sin(wallA1 - wallA0), Math.cos(wallA1 - wallA0));
+check('orbit still turns next to a shop front', Math.abs(Math.abs(wallTurn) - 0.8) < 0.3, `${wallTurn.toFixed(2)} rad`);
+check('boom shortens instead of clipping into the wall', distance() < 4.6, `${distance().toFixed(2)} m`);
+check('camera stays outside the character against the wall', distance() > 0.9, `${distance().toFixed(2)} m`);
+
+// ── 4. pitch is clamped and the camera stays above the floor ──────────────
+game.rig.applyLook(new THREE.Vector2(0, 40));
+settle(20);
+check('pitch is clamped looking up', game.rig.pitch <= 0.96, game.rig.pitch.toFixed(2));
+game.rig.applyLook(new THREE.Vector2(0, -40));
+settle(20);
+check('pitch is clamped looking down', game.rig.pitch >= -0.56, game.rig.pitch.toFixed(2));
+check('camera stays above the floor', cam().y > playerPos().y + 0.2, `y=${cam().y.toFixed(2)}`);
+
+console.log(`\nCAMERA PROBE ${failed === 0 ? 'OK' : 'FAILED'} — ${ok} ok, ${failed} failed`);
+if (failed > 0) process.exitCode = 1;

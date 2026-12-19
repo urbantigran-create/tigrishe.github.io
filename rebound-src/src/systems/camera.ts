@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import type { Input } from '../core/input';
 import type { Collider } from '../world/world';
 
+const CAM_BOOM_STEPS = 14;
+
 export type CameraMode = 'follow' | 'fixed' | 'photo' | 'cutscene';
 
 export class CameraRig {
@@ -77,10 +79,23 @@ export class CameraRig {
     if (this.mode === 'follow') {
       this.followFocus.lerp(focus, Math.min(1, dt * 10));
       const off = this.offset();
-      const desired = this.followFocus.clone().add(off);
-      if (desired.y < this.followFocus.y - 0.4) desired.y = this.followFocus.y - 0.4;
-      this.pos.lerp(desired, Math.min(1, dt * 9));
-      this.resolveCameraCollisions();
+      const focusPos = this.followFocus.clone();
+      const desired = focusPos.clone().add(off);
+      if (desired.y < focusPos.y - 0.4) desired.y = focusPos.y - 0.4;
+      // The boom only ever gets *shortened* by geometry, never pushed sideways:
+      // that keeps the camera orbiting the character instead of sliding off it.
+      const pivot = focusPos.clone();
+      pivot.y += 0.95;
+      let t = 1;
+      for (let i = CAM_BOOM_STEPS; i >= 1; i--) {
+        const probe = pivot.clone().lerp(desired, i / CAM_BOOM_STEPS);
+        if (!this.boomBlocked(probe)) { t = i / CAM_BOOM_STEPS; break; }
+        t = 0.14;
+      }
+      const goal = pivot.clone().lerp(desired, t);
+      goal.y = Math.max(goal.y, focusPos.y + 0.35);
+      if (goal.y < this.minY) goal.y = this.minY;
+      this.pos.lerp(goal, Math.min(1, dt * 12));
       this.camera.position.copy(this.pos);
       this.bobT += dt * (4 + moving * 10);
       const bob = Math.sin(this.bobT) * 0.02 * moving;
@@ -108,47 +123,23 @@ export class CameraRig {
     }
   }
 
-  /** Keeps the camera out of walls and above the floor. */
-  private resolveCameraCollisions() {
-    if (this.pos.y < this.minY) this.pos.y = this.minY;
+  /** True when a point is inside a collider the camera should not enter. */
+  private boomBlocked(p: THREE.Vector3) {
     const r = this.camRadius;
     for (const c of this.colliders) {
       if (c.kind === 'box') {
-        const nx = Math.max(c.x1, Math.min(this.pos.x, c.x2));
-        const nz = Math.max(c.z1, Math.min(this.pos.z, c.z2));
-        const dx = this.pos.x - nx;
-        const dz = this.pos.z - nz;
-        const d2 = dx * dx + dz * dz;
-        if (d2 < r * r) {
-          if (d2 < 1e-6) {
-            // inside the box: push out through the closest face
-            const left = this.pos.x - c.x1;
-            const right = c.x2 - this.pos.x;
-            const up = this.pos.z - c.z1;
-            const down = c.z2 - this.pos.z;
-            const m = Math.min(left, right, up, down);
-            if (m === left) this.pos.x = c.x1 - r;
-            else if (m === right) this.pos.x = c.x2 + r;
-            else if (m === up) this.pos.z = c.z1 - r;
-            else this.pos.z = c.z2 + r;
-          } else {
-            const d = Math.sqrt(d2);
-            this.pos.x = nx + (dx / d) * r;
-            this.pos.z = nz + (dz / d) * r;
-          }
-        }
+        const h = c.h ?? Infinity;
+        if (p.y > h + 0.4) continue;
+        if (p.x > c.x1 - r && p.x < c.x2 + r && p.z > c.z1 - r && p.z < c.z2 + r) return true;
       } else {
-        const dx = this.pos.x - c.x;
-        const dz = this.pos.z - c.z;
-        const min = r + c.r;
-        const d2 = dx * dx + dz * dz;
-        if (d2 < min * min && d2 > 1e-6) {
-          const d = Math.sqrt(d2);
-          this.pos.x = c.x + (dx / d) * min;
-          this.pos.z = c.z + (dz / d) * min;
-        }
+        const h = c.h ?? 2.8;
+        if (p.y > h + 0.4) continue;
+        const dx = p.x - c.x;
+        const dz = p.z - c.z;
+        if (dx * dx + dz * dz < (c.r + r) * (c.r + r)) return true;
       }
     }
+    return false;
   }
 
   setPhotoFov(reset = false) {

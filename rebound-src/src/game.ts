@@ -1260,6 +1260,13 @@ export class Game {
     if (this.input.consume('photo')) this.togglePhoto();
 
     this.rig.applyLook(look);
+    // watchdog: a cutscene camera must never leave the player without an orbit
+    if (this.rig.mode === 'cutscene') {
+      this.cutTimer += dt;
+      if (this.cutTimer > 14) { this.rig.follow(); this.cutTimer = 0; }
+    } else {
+      this.cutTimer = 0;
+    }
     if (this.input.dragging) document.body.classList.add('looking');
     else document.body.classList.remove('looking');
 
@@ -1313,6 +1320,7 @@ export class Game {
 
   private lookVec = new THREE.Vector2();
   private interactCooldown = 0;
+  private cutTimer = 0;
   private journalFromPlay = false;
 
   private updateDialogueFraming() {
