@@ -295,14 +295,14 @@ export class Character {
         leg.scale.set(1, 1, 0.94);
         addOutline(leg, 0.027);
         this.hips.add(leg);
-        const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.094, 0.096, 0.03, 16), toon(o.accent === o.bottom ? o.top : o.accent));
+        const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.094, 0.096, 0.03, 16), bottomM);
         cuff.position.set(0.072 * side, -0.208, 0);
         cuff.scale.set(1, 1, 0.94);
         this.hips.add(cuff);
       }
-      const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.118, 0.132, 0.12, 16), bottomM);
-      seat.position.y = -0.02;
-      seat.scale.z = 0.86;
+      const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.118, 0.126, 0.2, 18), bottomM);
+      seat.position.y = -0.055;
+      seat.scale.z = 0.9;
       addOutline(seat, 0.026);
       this.hips.add(seat);
     }
