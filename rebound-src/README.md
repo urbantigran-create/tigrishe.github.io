@@ -252,3 +252,25 @@ LD_LIBRARY_PATH=. /tmp/chromium --headless=new --no-sandbox --dump-dom "data:tex
 Вывод: упирается не в зависимости, а в модель процессов — песочница не даёт Chromium порождать
 zygote/renderer/network-сервисы. Лечится только образом платформы (готовый Playwright-образ) либо
 локальным прогоном `npm run capture`.
+
+## `blender --background --python` работает как в настоящем Blender
+
+Бинарника `blender` в образе нет, но есть модуль `bpy` и шим `scripts/blender/blender`,
+который принимает те же флаги. Любая команда из туториалов выполняется без правок:
+
+```bash
+export PATH="$PWD/scripts/blender:$PATH"      # один раз за сессию
+
+blender --version                             # Blender 5.0.1 (bpy module)
+blender -b --python scripts/blender/head.py -- --char noah --render preview/blender
+blender -b --python-expr "import bpy; print(bpy.app.version_string)"
+npm run blender -- -b --python path/to/script.py -- --any args
+```
+
+Что поддерживается: `--background` / `-b`, `--python` / `-P`, `--python-expr`, `--version`,
+открытие `.blend` файла позиционным аргументом, `--` и всё, что после него. `sys.argv`
+выглядит ровно как в настоящем Blender: `['blender', '--background', '--python', …,
+'--', '--out', …]`, поэтому `sys.argv[sys.argv.index('--') + 1:]` — рабочий паттерн.
+
+Что игнорируется: флаги, которым нужен полноценный движок, — `--render-frame`, вьюпорт,
+EEVEE, `--background` с `--window-geometry`. Рендер — только Cycles на CPU.

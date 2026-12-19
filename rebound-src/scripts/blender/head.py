@@ -483,7 +483,8 @@ def main() -> int:
     ap.add_argument("--samples", type=int, default=40)
     ap.add_argument("--res", type=int, default=640)
     ap.add_argument("--views", default="0,35,90")
-    args = ap.parse_args()
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
+    args = ap.parse_args(argv)
 
     if args.list:
         print(" ".join(CAST))
