@@ -1,0 +1,6 @@
+# headless Blender (stubs are compiled by scripts/blender/blender_env.py)
+.blender-stubs/
+
+# python bytecode
+__pycache__/
+*.pyc
