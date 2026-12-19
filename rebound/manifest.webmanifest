@@ -1,0 +1,19 @@
+{
+  "name": "Rebound of the Heart — 3D Fan Game",
+  "short_name": "Rebound",
+  "description": "3D fan game based on the webtoon Rebound of the Heart by octo_pie_ & pokuyaki. Walk the school, shoot hoops, take photos, live the story.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#0a1020",
+  "theme_color": "#101a2b",
+  "lang": "ru",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "./assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./assets/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

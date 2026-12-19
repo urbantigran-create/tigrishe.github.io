@@ -1,0 +1,1238 @@
+import * as THREE from 'three';
+import { World } from './world/world';
+import { Character } from './entities/character';
+import { Player } from './entities/player';
+import { CameraRig } from './systems/camera';
+import { Input } from './core/input';
+import { AudioEngine } from './core/audio';
+import { UI } from './systems/ui';
+import { DialogueSystem } from './systems/dialogue';
+import { PhotoSystem } from './systems/photo';
+import { BasketSystem } from './systems/basket';
+import {
+  loadSave, writeSave, freshSave, clearSave, type SaveData, type Settings,
+} from './core/save';
+import { setLang, t, ls, type LString } from './core/i18n';
+import { runChapter, type ChapterHost, type Area, type NpcConfig } from './story/chapters';
+import { CHAPTERS, NOTES, ACHIEVEMENTS, PEOPLE } from './story/types';
+import * as T from './world/textures';
+import { createRenderer } from './core/renderer';
+
+interface Npc {
+  id: string;
+  char: Character;
+  ambient: string;
+  home: THREE.Vector3;
+  visible: boolean;
+  facePlayer: boolean;
+}
+
+type Mode = 'boot' | 'menu' | 'play' | 'ending';
+
+export class Game {
+  renderer: THREE.WebGLRenderer;
+  scene = new THREE.Scene();
+  rig: CameraRig;
+  world: World;
+  input: Input;
+  audio = new AudioEngine();
+  ui: UI;
+  save: SaveData;
+  player: Player;
+  playerChar: Character;
+  npcs = new Map<string, Npc>();
+  dialogue: DialogueSystem;
+  photo: PhotoSystem;
+  basket: BasketSystem;
+  mode: Mode = 'boot';
+
+  private marker: THREE.Group;
+  private markerPos = new THREE.Vector3();
+  private objective: { pos: THREE.Vector3; radius: number; resolve: () => void } | null = null;
+  private noteMeshes: { id: string; mesh: THREE.Object3D }[] = [];
+  private interactTarget: (() => void) | null = null;
+  private clock = new THREE.Clock();
+  private menuAngle = 0;
+  private paused = false;
+  private currentPartner: Npc | null = null;
+  private playSeconds = 0;
+  private saveTimer = 0;
+  private chapterToken = 0;
+  private endedChapters = new Set<number>();
+  private installPrompt: { prompt: () => Promise<void>; userChoice?: Promise<{ outcome: string }> } | null = null;
+
+  constructor() {
+    this.save = loadSave() ?? freshSave();
+    setLang(this.save.settings.lang);
+
+    this.renderer = createRenderer({
+      antialias: this.save.settings.quality !== 'low',
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: true,
+    });
+    const pr = this.save.settings.quality === 'low' ? 1 : this.save.settings.quality === 'ultra' ? 2 : 1.6;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pr));
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.02;
+    this.renderer.shadowMap.enabled = this.save.settings.quality !== 'low';
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    T.setMaxAnisotropy(this.renderer.capabilities.getMaxAnisotropy());
+    const host = document.getElementById('app')!;
+    host.appendChild(this.renderer.domElement);
+
+    this.rig = new CameraRig(window.innerWidth / window.innerHeight);
+    this.input = new Input(this.renderer.domElement);
+    this.ui = new UI(document.getElementById('ui')!);
+    this.ui.isTouch = this.input.touchMode;
+    this.audio.setVolumes({ music: this.save.settings.music, sfx: this.save.settings.sfx, vo: this.save.settings.voVolume });
+    this.audio.setMusicEnabled(this.save.settings.music > 0.01);
+
+    this.world = new World(this.save.settings.quality);
+    this.world.scene = this.scene;
+    this.scene.add(this.world.root);
+    this.scene.fog = null;
+
+    this.playerChar = this.makeCharacter('kai');
+    this.player = new Player(this.playerChar);
+    this.scene.add(this.playerChar.group);
+    this.player.onFootstep = () => this.audio.footstep();
+    this.createNpcs();
+
+    // objective marker
+    this.marker = new THREE.Group();
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.62, 0.78, 32),
+      new THREE.MeshBasicMaterial({ color: 0x38d6c2, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }),
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.06;
+    const gem = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.16),
+      new THREE.MeshBasicMaterial({ color: 0xffcf6b }),
+    );
+    gem.position.y = 1.9;
+    gem.name = 'gem';
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.5, 0.7, 2.2, 20, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xffcf6b, transparent: true, opacity: 0.09, side: THREE.DoubleSide, depthWrite: false }),
+    );
+    beam.position.y = 1.1;
+    this.marker.add(ring, gem, beam);
+    this.marker.visible = false;
+    this.scene.add(this.marker);
+
+    this.dialogue = new DialogueSystem(this.ui, this.audio, {
+      isVoiceEnabled: () => this.save.settings.voice,
+      onLineStart: (who, emo, text) => {
+        this.onLineStart(who, emo, text);
+      },
+      onLineEnd: () => this.onLineEnd(),
+      onChoice: (choice) => {
+        if (choice.chips) this.addBond('chips', choice.chips);
+        if (choice.mimi) this.addBond('mimi', choice.mimi);
+        if (choice.flag) this.save.progress.flags[choice.flag] = true;
+        if (choice.note) this.collectNote(choice.note, false);
+        if (choice.toast) this.ui.toast(ls(choice.toast));
+        this.persist();
+      },
+      onDialogEnd: () => {
+        this.player.locked = false;
+        this.ui.letterbox(false);
+        this.currentPartner = null;
+        this.partnerSet = null;
+        this.interactCooldown = 0.45;
+        this.rig.follow();
+        this.syncLock();
+      },
+    });
+
+    this.photo = new PhotoSystem(this.rig, this.renderer, this.scene, this.ui, this.audio, {
+      isVoiceEnabled: () => this.save.settings.voice,
+      toast: (text) => this.ui.toast(text),
+      onFirstPhoto: () => this.unlock('first_photo'),
+      onPhoto: (url, score, subject) => {
+        const p = this.save.progress;
+        p.photos.push({ id: 'p' + Date.now(), url, score, subject, chapter: p.chapter + 1 });
+        p.stats.photos++;
+        this.ui.setJournalBadge(p.notes.length);
+        if (score >= 90) this.unlock('perfect_shot');
+        if (p.photos.length >= 8) this.unlock('gallery_8');
+        this.persist();
+      },
+    }, (v) => { this.playerChar.group.visible = v; });
+
+    this.basket = new BasketSystem(this.scene, this.player, this.ui, this.audio, this.input, {
+      onShotComplete: () => {
+        this.save.progress.stats.shots = (this.save.progress.stats.shots || 0) + 1;
+      },
+      onRebound: () => {
+        this.save.progress.stats.rebounds++;
+        if (this.save.progress.stats.rebounds >= 5) this.unlock('rebound_master');
+        this.persist();
+      },
+      toast: (text) => { if (text) this.ui.toast(text); },
+      setLocked: (locked) => {
+        this.player.locked = locked;
+        this.syncLock();
+        this.ui.setInteractLabel(locked ? t('ui.touch_shoot') : t('ui.interact'));
+      },
+      getVan: () => this.npcs.get('van')?.char ?? null,
+      onFinish: (res) => {
+        this.save.progress.stats.made += res.made;
+        if (res.made >= 3) this.unlock('hoop_3');
+        this.persist();
+      },
+    });
+
+    this.registerSubjects();
+    this.registerNotes();
+    this.bindUi();
+    this.bindInstall();
+    this.input.attachStick(this.ui.stickElements().zone, this.ui.stickElements().knob);
+
+    window.addEventListener('resize', () => this.onResize());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.audio.stopVoice();
+    });
+  }
+
+  // ═══ boot ═════════════════════════════════════════════
+  async boot() {
+    const fill = document.getElementById('bootFill');
+    const status = document.getElementById('bootStatus');
+    const setProgress = (p: number, text: string) => {
+      if (fill) fill.style.width = `${Math.round(p * 100)}%`;
+      if (status) status.textContent = text;
+    };
+    setProgress(0.12, t('ui.loading'));
+    await this.nextFrame();
+    setProgress(0.35, t('ui.loading'));
+    await this.nextFrame();
+    await this.audio.loadManifest();
+    setProgress(0.62, t('ui.loading'));
+    await this.nextFrame();
+    this.renderer.compile(this.scene, this.rig.camera);
+    setProgress(0.86, t('ui.loading'));
+    await this.nextFrame();
+    this.ui.setBond(this.save.progress.stats.bondChips, this.save.progress.stats.bondMimi);
+    this.ui.setJournalBadge(this.save.progress.notes.length);
+    this.applySettings();
+    this.showMenu();
+    let autostart: string | null = null;
+    try {
+      autostart = sessionStorage.getItem('rebound.start');
+      if (autostart !== null) sessionStorage.removeItem('rebound.start');
+    } catch { /* ignore */ }
+    if (autostart !== null) {
+      window.setTimeout(() => void this.startChapter(Number(autostart) || 0, true), 400);
+    }
+    setProgress(1, 'OK');
+    await new Promise((r) => window.setTimeout(r, 320));
+    const boot = document.getElementById('boot');
+    if (boot) {
+      boot.classList.add('gone');
+      window.setTimeout(() => boot.remove(), 800);
+    }
+    this.clock.start();
+    this.loop();
+  }
+
+  private nextFrame() {
+    return new Promise<void>((r) => requestAnimationFrame(() => r()));
+  }
+
+  // ═══ characters ══════════════════════════════════════
+  private makeCharacter(id: string): Character {
+    const opts = CHAR_LOOKS[id] ?? CHAR_LOOKS.kai;
+    const c = new Character(opts);
+    const shadowMat = c.shadow.material as THREE.MeshBasicMaterial;
+    shadowMat.map = T.shadowBlob();
+    shadowMat.needsUpdate = true;
+    return c;
+  }
+
+  private createNpcs() {
+    const defs: { id: string; ambient: string; pos: [number, number, number] }[] = [
+      { id: 'chips', ambient: 'amb_chips', pos: [13, 0, 1.5] },
+      { id: 'mimi', ambient: 'amb_mimi', pos: [-4.4, 0, -26.2] },
+      { id: 'van', ambient: 'amb_van', pos: [15, 0, 3] },
+      { id: 'noah', ambient: 'amb_noah', pos: [8.5, 0, 12.5] },
+      { id: 'dawn', ambient: 'amb_dawn', pos: [-8.6, 0, -25.4] },
+    ];
+    for (const d of defs) {
+      const char = this.makeCharacter(d.id);
+      char.group.position.set(...d.pos);
+      char.group.rotation.y = Math.PI;
+      this.scene.add(char.group);
+      this.npcs.set(d.id, {
+        id: d.id, char, ambient: d.ambient,
+        home: new THREE.Vector3(...d.pos), visible: true, facePlayer: true,
+      });
+    }
+  }
+
+  // ═══ setup helpers ════════════════════════════════════
+  private registerSubjects() {
+    const add = (id: string, ru: string, en: string, obj: THREE.Object3D, radius: number, bonus = 0, isVisible?: () => boolean) => {
+      this.photo.add({ id, label: { ru, en }, object: obj, radius, bonus, isVisible });
+    };
+    const npcObj = (id: string) => this.npcs.get(id)!.char.group;
+    add('chips', 'Чипс', 'Chips', npcObj('chips'), 0.95, 6, () => this.npcs.get('chips')!.char.group.visible);
+    add('mimi', 'Мими', 'Mimi', npcObj('mimi'), 0.9, 6, () => this.npcs.get('mimi')!.char.group.visible);
+    add('van', 'Ван', 'Van', npcObj('van'), 0.95, 4, () => this.npcs.get('van')!.char.group.visible);
+    add('noah', 'Ноа', 'Noah', npcObj('noah'), 0.95, 2, () => this.npcs.get('noah')!.char.group.visible);
+    add('dawn', 'Дон', 'Dawn', npcObj('dawn'), 0.9, 2, () => this.npcs.get('dawn')!.char.group.visible);
+    add('sign', 'Вывеска школы', 'School sign', this.world.landmarks['sign'], 4.4, 0);
+    add('notice', 'Доска объявлений', 'Notice board', this.world.landmarks['notice'], 1.4, 2);
+    add('tree', 'Сакура', 'Cherry tree', this.world.landmarks['tree0'], 1.9, 3);
+    add('hoop1', 'Кольцо', 'Hoop', this.world.landmarks['hoop1'], 1.7, 3);
+    add('hoop2', 'Кольцо', 'Hoop', this.world.landmarks['hoop2'], 1.7, 3);
+    add('fountain', 'Фонтан', 'Fountain', this.world.landmarks['fountain'], 2.1, 2);
+    add('gate', 'Ворота', 'Gate', this.world.landmarks['gate'], 1.7, 1);
+    add('school', 'Школа', 'School', this.world.landmarks['school'], 12, 0);
+  }
+
+  private registerNotes() {
+    for (const n of NOTES) {
+      if (this.save.progress.notes.includes(n.id)) continue;
+      const g = new THREE.Group();
+      const paper = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.34, 0.44),
+        new THREE.MeshBasicMaterial({ map: T.notePaper(), side: THREE.DoubleSide, transparent: true }),
+      );
+      paper.position.y = 1.15;
+      const glow = new THREE.Mesh(
+        new THREE.SphereGeometry(0.34, 12, 10),
+        new THREE.MeshBasicMaterial({ color: 0xffe6a8, transparent: true, opacity: 0.16, depthWrite: false }),
+      );
+      glow.position.y = 1.15;
+      g.add(paper, glow);
+      g.position.set(n.where.x, n.where.y ?? 0, n.where.z);
+      g.userData.noteId = n.id;
+      g.userData.area = n.where.area;
+      this.scene.add(g);
+      this.noteMeshes.push({ id: n.id, mesh: g });
+    }
+  }
+
+  private bindUi() {
+    this.ui.onInteract = () => this.pressInteract();
+    this.ui.onJump = () => this.input.trigger('jump');
+    this.ui.onPhotoToggle = () => this.togglePhoto();
+    this.ui.setTouchVisible(this.input.touchMode);
+    this.ui.onShutter = () => this.photo.capture();
+    this.ui.onMenu = () => this.togglePause();
+    this.ui.onJournal = () => this.openJournal();
+    this.ui.onDialogClick = () => this.dialogue.advance();
+    this.ui.onScreenAction = (action, value) => this.onScreenAction(action, value);
+    this.ui.getMenuData = () => this.menuData();
+    this.ui.onShoot = () => this.input.setShootHeld(true);
+
+    // touch shoot button in ball mode: reuse interact button with hold support
+    const btn = document.getElementById('ui');
+    if (btn) {
+      btn.addEventListener('pointerdown', (e) => {
+        const target = e.target as HTMLElement;
+        if (target.id === 'btn-interact' && this.basket.active) {
+          this.input.setShootHeld(true);
+        }
+      });
+      btn.addEventListener('pointerup', () => {
+        if (this.basket.active) this.input.setShootHeld(false);
+      });
+    }
+  }
+
+  private bindInstall() {
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      this.installPrompt = e as unknown as { prompt: () => Promise<void>; userChoice?: Promise<{ outcome: string }> };
+    });
+    window.addEventListener('appinstalled', () => {
+      this.installPrompt = null;
+      this.ui.toast(t('ui.installed'));
+    });
+  }
+
+  // ═══ menu & screens ═══════════════════════════════════
+  showMenu() {
+    this.mode = 'menu';
+    this.paused = false;
+    this.audio.startMusic('menu');
+    this.world.setMood('day');
+    this.player.setPosition(0, 0, 22);
+    this.player.faceYaw(Math.PI);
+    this.player.locked = true;
+    for (const npc of this.npcs.values()) {
+      npc.char.group.visible = true;
+      npc.char.group.position.copy(npc.home);
+      npc.char.setEmotion('neutral');
+    }
+    this.ui.clear();
+    this.ui.openScreen('main');
+    this.ui.setBond(this.save.progress.stats.bondChips, this.save.progress.stats.bondMimi);
+    this.menuAngle = this.rig.yaw;
+  }
+
+  menuData() {
+    const p = this.save.progress;
+    const s = this.save.settings;
+    const doneFlags = (i: number) => Boolean(p.flags[`ch${i + 1}_done`]);
+    return {
+      settings: s,
+      progress: p,
+      chapters: CHAPTERS.map((c, i) => ({
+        index: i,
+        title: ls(c.title),
+        subtitle: ls(c.subtitle),
+        unlocked: i <= p.chapter || p.finished || doneFlags(i),
+        done: doneFlags(i),
+      })),
+      notes: NOTES.filter((n) => p.notes.includes(n.id)).map((n) => ({ title: ls(n.title), desc: ls(n.text) })),
+      people: PEOPLE.map((pp) => ({
+        name: ls(pp.name), role: ls(pp.role), desc: ls(pp.desc),
+        bond: pp.id === 'chips' ? p.stats.bondChips : pp.id === 'mimi' ? p.stats.bondMimi : undefined,
+      })),
+      achievements: ACHIEVEMENTS.map((a) => ({
+        title: ls(a.title), desc: ls(a.desc), unlocked: p.achievements.includes(a.id),
+      })),
+      installed: window.matchMedia('(display-mode: standalone)').matches,
+      canContinue: p.chapter > 0 || p.finished || Boolean(p.flags.ch1_done) || p.stats.playSeconds > 30,
+    };
+  }
+
+  private onScreenAction(action: string, value?: string) {
+    this.audio.click();
+    switch (action) {
+      case 'newgame':
+        this.newGame();
+        break;
+      case 'continue':
+        this.continueGame();
+        break;
+      case 'chapter':
+        this.startChapter(Number(value ?? 0));
+        break;
+      case 'free':
+        this.startFreeRoam();
+        break;
+      case 'resume':
+        this.paused = false;
+        this.ui.closeScreen();
+        break;
+      case 'back':
+        if (this.paused && this.journalFromPlay) {
+          this.journalFromPlay = false;
+          this.paused = false;
+          this.ui.closeScreen();
+        } else if (this.paused) {
+          this.ui.openScreen('pause');
+        } else {
+          this.ui.openScreen(this.mode === 'menu' ? 'main' : 'pause');
+        }
+        break;
+      case 'menu':
+        this.saveGame();
+        this.showMenu();
+        break;
+      case 'restart':
+        this.ui.closeScreen();
+        this.startChapter(this.save.progress.chapter);
+        break;
+      case 'set-lang':
+        this.save.settings.lang = (value as 'ru' | 'en') ?? 'ru';
+        setLang(this.save.settings.lang);
+        this.applySettings();
+        this.persist();
+        this.ui.openScreen(this.mode === 'menu' ? 'main' : 'pause');
+        this.ui.openScreen('settings');
+        break;
+      case 'toggle-voice':
+        this.save.settings.voice = !this.save.settings.voice;
+        if (!this.save.settings.voice) this.audio.stopVoice();
+        this.persist();
+        this.ui.openScreen('settings');
+        break;
+      case 'toggle-subs':
+        this.save.settings.subtitles = !this.save.settings.subtitles;
+        this.persist();
+        this.ui.openScreen('settings');
+        break;
+      case 'set-voVolume':
+        this.save.settings.voVolume = Number(value ?? 0.9);
+        this.audio.setVolumes({ music: this.save.settings.music, sfx: this.save.settings.sfx, vo: this.save.settings.voVolume });
+        this.persist();
+        break;
+      case 'set-music':
+        this.save.settings.music = Number(value ?? 0.5);
+        this.audio.setVolumes({ music: this.save.settings.music, sfx: this.save.settings.sfx, vo: this.save.settings.voVolume });
+        this.audio.setMusicEnabled(this.save.settings.music > 0.01);
+        this.persist();
+        break;
+      case 'set-sfx':
+        this.save.settings.sfx = Number(value ?? 0.7);
+        this.audio.setVolumes({ music: this.save.settings.music, sfx: this.save.settings.sfx, vo: this.save.settings.voVolume });
+        this.persist();
+        break;
+      case 'set-sensitivity':
+        this.save.settings.sensitivity = Number(value ?? 1);
+        this.applySettings();
+        this.persist();
+        break;
+      case 'set-quality':
+        this.save.settings.quality = (value as Settings['quality']) ?? 'high';
+        this.persist();
+        this.ui.toast(t('ui.loading'));
+        window.setTimeout(() => location.reload(), 500);
+        break;
+      case 'fullscreen':
+        if (!document.fullscreenElement) void document.documentElement.requestFullscreen?.();
+        else void document.exitFullscreen?.();
+        break;
+      case 'install':
+        void this.installApp();
+        break;
+      case 'reset':
+        this.confirmReset();
+        break;
+      case 'view-photo':
+        if (value) this.showPhotoOverlay(value);
+        break;
+      case 'run-hold':
+        this.input.setRunHeld(value === '1');
+        break;
+    }
+  }
+
+  private async installApp() {
+    if (this.installPrompt) {
+      try {
+        await this.installPrompt.prompt();
+        const choice = await this.installPrompt.userChoice;
+        if (choice?.outcome === 'accepted') this.ui.toast(t('ui.installed'));
+        this.installPrompt = null;
+        return;
+      } catch { /* ignore */ }
+    }
+    this.ui.toast(t('ui.install_hint'), 4200);
+  }
+
+  private confirmReset() {
+    const screen = document.createElement('div');
+    screen.className = 'screen';
+    screen.innerHTML = `<div class="card" style="padding:24px;max-width:min(420px,92vw);text-align:center">
+      <div style="font-size:16px;line-height:1.5;margin-bottom:18px">${t('ui.reset_confirm')}</div>
+      <div style="display:flex;gap:10px;justify-content:center">
+        <button class="btn ghost" id="cn">${t('ui.cancel')}</button>
+        <button class="btn pink" id="cy">${t('ui.yes_reset')}</button>
+      </div></div>`;
+    document.getElementById('ui')!.appendChild(screen);
+    screen.querySelector('#cn')!.addEventListener('click', () => screen.remove());
+    screen.querySelector('#cy')!.addEventListener('click', () => { clearSave(); location.reload(); });
+  }
+
+  private showPhotoOverlay(url: string) {
+    const screen = document.createElement('div');
+    screen.className = 'screen';
+    screen.style.background = 'rgba(3,6,12,.94)';
+    const img = document.createElement('img');
+    img.src = url;
+    img.style.cssText = 'max-width:92vw;max-height:84vh;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.6)';
+    screen.appendChild(img);
+    screen.addEventListener('click', () => screen.remove());
+    document.getElementById('ui')!.appendChild(screen);
+  }
+
+  private openJournal() {
+    this.ui.setJournalBadge(0);
+    this.journalFromPlay = this.mode === 'play' && !this.paused && !this.dialogue.active;
+    if (this.journalFromPlay) this.paused = true;
+    this.ui.openScreen('journal');
+  }
+
+  private togglePause() {
+    if (this.mode !== 'play' || this.dialogue.active || this.basket.active) return;
+    this.paused = !this.paused;
+    if (this.paused) {
+      this.input.releaseAll();
+      this.ui.openScreen('pause');
+    } else {
+      this.ui.closeScreen();
+    }
+  }
+
+  private applySettings() {
+    const s = this.save.settings;
+    this.input.sensitivity = s.sensitivity;
+    this.input.invertY = s.invertY;
+    this.audio.setVolumes({ music: s.music, sfx: s.sfx, vo: s.voVolume });
+    this.audio.setMusicEnabled(s.music > 0.01);
+  }
+
+  private persist() {
+    this.save.progress.stats.playSeconds = Math.round(this.playSeconds);
+    writeSave(this.save);
+  }
+
+  private saveGame() {
+    if (this.mode === 'play') this.persist();
+  }
+
+  // ═══ starting chapters ═══════════════════════════════
+  private newGame() {
+    clearSave();
+    try { sessionStorage.setItem('rebound.start', '0'); } catch { /* ignore */ }
+    location.reload();
+  }
+
+  private continueGame() {
+    const p = this.save.progress;
+    if (p.finished) { this.startFreeRoam(); return; }
+    void this.startChapter(p.chapter || 0);
+  }
+
+  async startChapter(index: number, fresh = false) {
+    const token = ++this.chapterToken;
+    this.mode = 'play';
+    this.paused = false;
+    this.endedChapters.clear();
+    this.ui.closeScreen();
+    this.ui.clear();
+    this.dialogue.stop();
+    this.basket.stop();
+    this.photo.exit();
+    const p = this.save.progress;
+    p.chapter = Math.max(p.chapter, index);
+    this.save.progress.chapter = index;
+    if (fresh) {
+      p.flags = {};
+      p.notes = [];
+      p.photos = [];
+      p.stats = { shots: 0, made: 0, rebounds: 0, photos: 0, bondChips: 0, bondMimi: 0, playSeconds: 0 };
+    }
+    this.persist();
+    this.objective = null;
+    this.marker.visible = false;
+    this.ui.setChapter(index + 1, ls(CHAPTERS[index].title));
+    this.ui.setBond(p.stats.bondChips, p.stats.bondMimi);
+    this.player.locked = false;
+    this.rig.follow();
+    await this.ui.fade(true, 420);
+    this.audio.startMusic('day');
+    if (index === 0) {
+      window.setTimeout(() => this.ui.toast(this.input.touchMode ? t('ui.tips_mobile') : t('ui.tips_pc'), 5200), 2600);
+    }
+    try {
+      await runChapter(index, this.host());
+    } catch (err) {
+      console.error('chapter error', err);
+    }
+    if (token !== this.chapterToken) return;
+  }
+
+  private startFreeRoam() {
+    this.mode = 'play';
+    this.paused = false;
+    this.ui.closeScreen();
+    this.ui.clear();
+    this.save.progress.chapter = 2;
+    this.persist();
+    this.world.setMood('sunset');
+    this.audio.startMusic('roof');
+    this.ui.setChapter(3, ls(CHAPTERS[2].title));
+    this.ui.setObjective(t('ui.tips_title'), this.input.touchMode ? t('ui.tips_mobile') : t('ui.tips_pc'));
+    this.ui.setBond(this.save.progress.stats.bondChips, this.save.progress.stats.bondMimi);
+    const spots: [string, [number, number, number]][] = [
+      ['chips', [13, 0, 1.5]], ['mimi', [-4.4, 0, -26.2]], ['van', [15, 0, 3]],
+      ['noah', [8.5, 0, 12.5]], ['dawn', [-8.6, 0, -25.4]],
+    ];
+    for (const [id, pos] of spots) {
+      const npc = this.npcs.get(id)!;
+      npc.char.group.visible = true;
+      npc.char.group.position.set(...pos);
+      npc.home.set(...pos);
+    }
+    this.player.setPosition(0, 0, 20);
+    this.player.area = 'yard';
+    this.player.faceYaw(Math.PI);
+    this.rig.yaw = 0;
+    this.rig.follow();
+    this.ui.setObjective(t('ui.free_roam'), t('ui.free_roam_hint'));
+    this.ui.toast('★ ' + t('ui.free_roam'), 2600);
+  }
+
+  // ═══ dialogue hooks ═══════════════════════════════════
+  private onLineStart(who: string, emo: string | undefined, _text: string) {
+    const npc = this.npcs.get(who);
+    if (npc && npc.char.group.visible) {
+      if (emo) npc.char.setEmotion(emo as never);
+      npc.char.setTalking(true);
+      npc.char.faceTowards(this.player.pos, 0.016, 8);
+      window.setTimeout(() => npc.char.stopTalking(), 2200);
+    }
+    if (who === 'kai' || who === 'narr') {
+      if (emo) this.playerChar.setEmotion(emo as never);
+      if (who === 'kai') {
+        this.playerChar.setTalking(true);
+        window.setTimeout(() => this.playerChar.stopTalking(), 2000);
+      }
+    }
+  }
+
+  private onLineEnd() {
+    for (const npc of this.npcs.values()) npc.char.stopTalking();
+    this.playerChar.stopTalking();
+  }
+
+  private addBond(who: 'chips' | 'mimi', amount: number) {
+    const p = this.save.progress;
+    if (who === 'chips') p.stats.bondChips = Math.max(0, Math.min(100, p.stats.bondChips + amount));
+    else p.stats.bondMimi = Math.max(0, Math.min(100, p.stats.bondMimi + amount));
+    this.ui.setBond(p.stats.bondChips, p.stats.bondMimi);
+    if (p.stats.bondChips >= 70) this.unlock('chips_bond');
+    this.persist();
+  }
+
+  private unlock(id: string) {
+    const p = this.save.progress;
+    if (p.achievements.includes(id)) return;
+    const def = ACHIEVEMENTS.find((a) => a.id === id);
+    p.achievements.push(id);
+    if (def) {
+      this.ui.toast(`★ ${t('ui.achievement')}: ${ls(def.title)}`, 3200);
+      this.audio.chime();
+    }
+    this.persist();
+  }
+
+  private collectNote(id: string, announce = true) {
+    const n = NOTES.find((nn) => nn.id === id);
+    if (!n) return;
+    const p = this.save.progress;
+    if (!p.notes.includes(id)) {
+      p.notes.push(id);
+      if (announce) {
+        this.ui.toast(`📖 ${ls(n.title)}`, 3000);
+        this.audio.chime();
+      }
+      this.ui.setJournalBadge(1);
+      if (p.notes.length >= NOTES.length) this.unlock('all_notes');
+      this.persist();
+    }
+    const mesh = this.noteMeshes.find((nm) => nm.id === id);
+    if (mesh) mesh.mesh.visible = false;
+  }
+
+  // ═══ interaction ══════════════════════════════════════
+  private pressInteract() {
+    if (this.mode !== 'play' || this.paused) return;
+    if (this.dialogue.active) { this.dialogue.advance(); return; }
+    if (this.basket.active) return;
+    if (this.photo.active) { this.photo.capture(); return; }
+    this.interactTarget?.();
+  }
+
+  private togglePhoto() {
+    if (this.mode !== 'play' || this.paused || this.dialogue.active || this.basket.active) return;
+    if (this.photo.active) this.photo.exit();
+    else this.photo.enter();
+    this.syncLock();
+  }
+
+  private syncLock() {
+    this.player.locked = this.dialogue.active || this.basket.active || this.photo.active || this.mode !== 'play';
+  }
+
+  private nearestNpc(maxDist = 2.4): Npc | null {
+    let best: Npc | null = null;
+    let bestD = maxDist;
+    for (const npc of this.npcs.values()) {
+      if (!npc.char.group.visible) continue;
+      const d = Math.hypot(npc.char.group.position.x - this.player.pos.x, npc.char.group.position.z - this.player.pos.z);
+      if (d < bestD) { bestD = d; best = npc; }
+    }
+    return best;
+  }
+
+  private updateInteractions() {
+    if (this.mode !== 'play' || this.paused || this.dialogue.active || this.basket.active || this.photo.active) {
+      this.ui.hidePrompt();
+      this.interactTarget = null;
+      return;
+    }
+    let best: { d: number; label: string; act: () => void } | null = null;
+    const consider = (d: number, label: string, act: () => void, max: number) => {
+      if (d > max) return;
+      if (!best || d < best.d) best = { d, label, act };
+    };
+
+    for (const npc of this.npcs.values()) {
+      if (!npc.char.group.visible) continue;
+      const d = Math.hypot(npc.char.group.position.x - this.player.pos.x, npc.char.group.position.z - this.player.pos.z);
+      consider(d, `${t('ui.talk')} · ${ls(NPC_NAMES[npc.id] ?? { ru: '', en: '' })}`, () => {
+        if (this.dialogue.active) return;
+        this.startAmbient(npc);
+      }, 2.6);
+    }
+
+    for (const spot of Object.values(this.world.spots)) {
+      if (Math.abs(spot.pos.y - this.player.pos.y) > 3) continue;
+      const d = Math.hypot(spot.pos.x - this.player.pos.x, spot.pos.z - this.player.pos.z);
+      consider(d, ls(spot.label), () => this.activateSpot(spot.id), spot.radius);
+    }
+
+    for (const nm of this.noteMeshes) {
+      if (!nm.mesh.visible) continue;
+      if ((nm.mesh.userData.area as string) !== this.player.area) continue;
+      const d = Math.hypot(nm.mesh.position.x - this.player.pos.x, nm.mesh.position.z - this.player.pos.z);
+      consider(d, t('ui.read'), () => this.collectNote(nm.id), 1.7);
+    }
+
+    if (best) {
+      const found = best as { d: number; label: string; act: () => void };
+      this.ui.showPrompt(found.label);
+      this.interactTarget = found.act;
+    } else {
+      this.ui.hidePrompt();
+      this.interactTarget = null;
+    }
+  }
+
+  private startAmbient(npc: Npc) {
+    if (this.dialogue.active) return;
+    this.dialogue.start(npc.ambient);
+    this.ui.letterbox(false);
+    this.player.locked = true;
+    npc.char.faceTowards(this.player.pos, 0.016, 8);
+  }
+
+  private activateSpot(id: string) {
+    switch (id) {
+      case 'hallDoor':
+        void this.teleport('hall', -100, 0, -31.6, Math.PI);
+        break;
+      case 'hallEntry':
+        void this.teleport('yard', 0, 0, -27.0, Math.PI);
+        break;
+      case 'roofDoor':
+        void this.teleport('roof', 120, 13, 3.6, Math.PI);
+        break;
+      case 'roofExit':
+        void this.teleport('yard', 24, 0, -27.2, Math.PI);
+        break;
+      case 'studioDoor':
+        void this.teleport('studio', -200, 0, -33.2, Math.PI);
+        break;
+      case 'studioExit':
+        void this.teleport('hall', -107.4, 0, -36.4, Math.PI / 2);
+        break;
+      case 'ballRack':
+        void this.startPractice();
+        break;
+      case 'notice':
+        this.ui.toast(ls({ ru: '«Весенний фестиваль: нужен фотограф» — читай в дневнике', en: '“Spring festival: photographer wanted” — see the journal' }), 3200);
+        this.collectNote('n1', false);
+        break;
+      case 'roofView':
+        this.ui.toast(ls({ ru: 'Город внизу выглядит как схема. Дыши.', en: 'The city below looks like a diagram. Breathe.' }), 3000);
+        break;
+      default:
+        break;
+    }
+  }
+
+  private async startPractice() {
+    if (this.basket.active) return;
+    const rim = this.world.hoops[0].rim;
+    this.basket.setRim(rim, rim.z - 0.15, new THREE.Vector3(13, 0, 2.6));
+    this.player.setPosition(13.2, 0, 4.2);
+    this.player.area = 'yard';
+    this.player.faceYaw(Math.PI);
+    this.rig.yaw = 0;
+    this.ui.toast(ls({ ru: 'Разминка: держи кнопку броска и отпускай в зелёной зоне', en: 'Warm-up: hold the shoot button, release in the green zone' }), 3600);
+    this.audio.startMusic('court');
+    const res = await this.basket.start(5, null, true);
+    this.ui.toast(`${t('ui.practice_done')}: ${res.made}/5`, 2800);
+    this.audio.startMusic(this.world.currentMood === 'sunset' ? 'roof' : 'day');
+  }
+
+  // ═══ teleport ════════════════════════════════════════
+  async teleport(area: Area, x: number, y: number, z: number, yaw: number) {
+    if (this.photo.active) this.photo.exit();
+    await this.ui.fade(true, 380);
+    this.player.setPosition(x, y, z);
+    this.player.area = area;
+    this.player.faceYaw(yaw);
+    this.rig.yaw = yaw + Math.PI;
+    this.rig.pitch = 0.16;
+    this.rig.follow();
+    this.rig.setFollow(new THREE.Vector3(x, y + 1.35, z), true);
+    this.playerChar.group.visible = true;
+    if (area === 'hall') this.audio.startMusic('day');
+    if (area === 'roof') this.audio.startMusic('roof');
+    await this.ui.fade(false, 420);
+  }
+
+  // ═══ chapter host API ═════════════════════════════════
+  private host(): ChapterHost {
+    return {
+      card: async (num, title, subtitle) => {
+        this.audio.whoosh();
+        await this.ui.chapterCard(num, ls(title), ls(subtitle));
+      },
+      dialog: (id) => new Promise<void>((resolve) => {
+        this.partnerSet = null;
+        this.dialogue.start(id, () => resolve());
+        this.player.locked = true;
+        this.ui.letterbox(true);
+        this.framePartner();
+        this.currentPartner = this.nearestNpc(9);
+        this.partnerSet = this.currentPartner?.id ?? null;
+      }),
+      objective: (text, sub, pos, radius) => new Promise<void>((resolve) => {
+        if (this.objective) {
+          const prev = this.objective.resolve;
+          this.objective = null;
+          prev();
+        }
+        this.ui.setObjective(ls(text), ls(sub));
+        this.marker.position.copy(pos);
+        this.marker.visible = true;
+        this.markerPos.copy(pos);
+        this.objective = { pos: pos.clone(), radius, resolve };
+        this.audio.petal();
+      }),
+      photo: async (need, minScore, targets, title) => {
+        this.ui.setObjective(ls(title), `${t('ui.photo_progress')} 0/${need}`);
+        this.ui.toast(`${t('ui.enter_camera')} · P`, 2600);
+        await new Promise((r) => window.setTimeout(r, 500));
+        if (!this.photo.active) this.photo.enter();
+        this.syncLock();
+        const res = await this.photo.startQuest(need, minScore, targets, title);
+        this.ui.setObjective(ls(title), `✓ ${res.count}/${need} · ★${res.best}`);
+        this.photo.exit();
+        this.syncLock();
+        this.unlock('first_photo');
+        return res;
+      },
+      basket: async (shots, opponent, practice) => {
+        await this.teleport('yard', 13.2, 0, 4.2, Math.PI);
+        const rim = this.world.hoops[0].rim;
+        this.basket.setRim(rim, rim.z - 0.15, new THREE.Vector3(13, 0, 2.6));
+        this.audio.startMusic('court');
+        this.ui.setObjective(t('ui.tutorial_ball'), t('ui.ball_start'));
+        const res = await this.basket.start(shots, opponent, practice);
+        this.audio.startMusic(this.world.currentMood === 'sunset' ? 'roof' : 'day');
+        return res;
+      },
+      teleport: async (area, x, y, z, yaw) => {
+        await this.teleport(area, x, y, z, yaw);
+      },
+      npc: (id, cfg) => {
+        const npc = this.npcs.get(id);
+        if (!npc) return;
+        this.applyNpc(npc, cfg);
+      },
+      mood: (m) => this.world.setMood(m),
+      bond: (who, amount) => this.addBond(who, amount),
+      flag: (key, value) => { this.save.progress.flags[key] = value; this.persist(); },
+      toast: (text) => this.ui.toast(ls(text), 3000),
+      ending: (index) => this.chapterEnding(index),
+      camSpot: async (pos, look, time = 1800) => {
+        this.rig.cutTo(new THREE.Vector3(...pos), new THREE.Vector3(...look));
+        await new Promise((r) => window.setTimeout(r, time));
+        this.rig.follow();
+      },
+    };
+  }
+
+  private applyNpc(npc: Npc, cfg: NpcConfig) {
+    if (cfg.visible === false) {
+      npc.char.group.visible = false;
+      return;
+    }
+    if (cfg.visible) npc.char.group.visible = true;
+    if (cfg.x !== undefined && cfg.z !== undefined) {
+      const y = cfg.y ?? 0;
+      npc.char.group.position.set(cfg.x, y, cfg.z);
+      npc.home.set(cfg.x, y, cfg.z);
+    }
+    if (cfg.emo) npc.char.setEmotion(cfg.emo);
+    if (cfg.facePlayer) npc.char.faceTowards(this.player.pos, 1, 40);
+    else npc.char.group.rotation.y = Math.PI;
+  }
+
+  private framePartner() {
+    const partner = this.nearestNpc(9);
+    if (!partner) return;
+    const a = this.player.pos.clone();
+    const b = partner.char.group.position.clone();
+    const mid = a.clone().add(b).multiplyScalar(0.5);
+    const dir = b.clone().sub(a).normalize();
+    const side = new THREE.Vector3(-dir.z, 0, dir.x);
+    const camPos = mid.clone().add(side.multiplyScalar(3.4)).add(new THREE.Vector3(0, 2.0, 0)).sub(dir.multiplyScalar(0.6));
+    this.rig.cutTo(camPos, mid.clone().add(new THREE.Vector3(0, 1.3, 0)));
+  }
+
+  private async chapterEnding(index: number) {
+    this.endChaptersMark(index);
+    const last = index >= CHAPTERS.length - 1;
+    if (last) {
+      this.save.progress.finished = true;
+      this.unlock('the_end');
+    }
+    this.persist();
+    this.audio.startMusic('roof');
+    this.player.locked = true;
+    this.rig.follow();
+    const choice = await this.finalScreen(
+      last ? ls({ ru: 'Конец первой арки', en: 'End of the first arc' }) : `${t('ui.chapter_done')} · ${ls(CHAPTERS[index].title)}`,
+      last
+        ? ls({ ru: 'На стенде восемь кадров. На самом большом — Чипс у парапета, за секунду до того, как он повернулся.', en: 'Eight photos on the stand. The biggest one: Chips by the parapet, a second before he turned around.' })
+        : ls({ ru: 'Сохранено. Следующая глава уже открыта.', en: 'Saved. The next chapter is unlocked.' }),
+      last
+        ? [
+          { label: ls({ ru: 'Свободная прогулка', en: 'Free roam' }), value: 'free' },
+          { label: t('ui.mainmenu'), value: 'menu' },
+        ]
+        : [
+          { label: t('ui.next_chapter'), value: 'next' },
+          { label: ls({ ru: 'Свободная прогулка', en: 'Free roam' }), value: 'free' },
+          { label: t('ui.mainmenu'), value: 'menu' },
+        ],
+    );
+    if (choice === 'next') {
+      await this.startChapter(index + 1);
+    } else if (choice === 'free') {
+      this.startFreeRoam();
+    } else {
+      this.showMenu();
+    }
+  }
+
+  private endChaptersMark(index: number) {
+    this.save.progress.flags[`ch${index + 1}_done`] = true;
+    this.save.progress.chapter = Math.min(index + 1, CHAPTERS.length - 1);
+    this.endedChapters.add(index);
+  }
+
+  private finalScreen(title: string, subtitle: string, actions: { label: string; value: string }[]): Promise<string> {
+    return new Promise((resolve) => {
+      const screen = document.createElement('div');
+      screen.className = 'screen';
+      screen.style.background = 'radial-gradient(120% 120% at 50% 10%, rgba(38,28,48,.92), rgba(4,7,14,.97))';
+      const wrap = document.createElement('div');
+      wrap.className = 'menu-wrap';
+      wrap.innerHTML = `<div style="font-family:var(--font-story);font-size:clamp(26px,6vw,44px);letter-spacing:1px;line-height:1.15">${title}</div>
+        <div style="margin:16px 0 26px;color:#c2d1e6;font-size:13.5px;line-height:1.7;font-family:var(--font-story)">${subtitle}</div>`;
+      const list = document.createElement('div');
+      list.className = 'menu-list';
+      for (const a of actions) {
+        const b = document.createElement('button');
+        b.className = 'btn ' + (a.value === 'next' ? 'pink' : 'ghost');
+        b.textContent = a.label;
+        b.onclick = () => {
+          this.audio.click();
+          screen.remove();
+          resolve(a.value);
+        };
+        list.appendChild(b);
+      }
+      wrap.appendChild(list);
+      screen.appendChild(wrap);
+      document.getElementById('ui')!.appendChild(screen);
+      this.audio.chime();
+      window.setTimeout(() => this.audio.cheer(), 300);
+    });
+  }
+
+  // ═══ loop ═════════════════════════════════════════════
+  private loop = () => {
+    requestAnimationFrame(this.loop);
+    const dt = Math.min(0.05, this.clock.getDelta());
+    this.tick(dt);
+    this.renderer.render(this.scene, this.rig.camera);
+  };
+
+  private tick(dt: number) {
+    this.input.update();
+    this.ui.update(dt);
+    const look = this.input.consumeLook(this.lookVec);
+
+    if (this.mode === 'menu') {
+      this.menuAngle += dt * 0.06;
+      const r = 20;
+      this.rig.camera.position.set(Math.sin(this.menuAngle) * r, 6.2, 10 + Math.cos(this.menuAngle) * r * 0.55);
+      this.rig.camera.lookAt(2, 2.4, -13);
+      this.world.update(dt, this.rig.camera.position);
+      this.animateNpcs(dt);
+      this.input.endFrame();
+      return;
+    }
+
+    if (this.paused) {
+      if (this.input.consume('menu')) {
+        this.paused = false;
+        this.ui.closeScreen();
+      }
+      this.input.endFrame();
+      return;
+    }
+
+    // global keys
+    if (this.interactCooldown > 0) this.interactCooldown -= dt;
+    if (this.input.consume('menu')) {
+      if (this.photo.active) { this.photo.exit(); this.syncLock(); }
+      else this.togglePause();
+    }
+    if (this.input.consume('photo')) this.togglePhoto();
+
+    this.rig.applyLook(look);
+
+    if (this.photo.active) {
+      if (this.input.consume('interact') || this.input.consume('jump') || this.input.consume('shoot')) this.photo.capture();
+      this.photo.update(dt, true);
+      this.player.character.update(dt, false, 0);
+    } else {
+      const jump = this.input.consume('jump');
+      this.player.update(dt, this.input, this.rig.yaw, this.world.colliders, jump);
+      if (this.basket.active) {
+        this.basket.handleInput(dt);
+      } else if (!this.dialogue.active && this.interactCooldown <= 0 && this.input.consume('interact')) {
+        this.interactTarget?.();
+      }
+    }
+
+    this.basket.update(dt);
+    this.animateNpcs(dt);
+    this.updateObjective();
+    this.updateInteractions();
+    this.updateNotesVisual(dt);
+    this.animateMarker(dt);
+
+    const focus = this.player.pos.clone();
+    if (this.photo.active) {
+      focus.y += 1.62;
+      const fw = new THREE.Vector3(Math.sin(this.player.yaw), 0, Math.cos(this.player.yaw));
+      focus.addScaledVector(fw, 0.12);
+    } else {
+      focus.y += 1.32;
+    }
+    this.rig.update(dt, focus, this.player.moving);
+
+    this.world.update(dt, this.rig.camera.position);
+    this.playSeconds += dt;
+    this.saveTimer += dt;
+    if (this.saveTimer > 20) { this.saveTimer = 0; this.persist(); }
+
+    if (this.dialogue.active) this.updateDialogueFraming();
+    this.input.endFrame();
+  }
+
+  private lookVec = new THREE.Vector2();
+  private interactCooldown = 0;
+  private journalFromPlay = false;
+
+  private updateDialogueFraming() {
+    const partner = this.nearestNpc(9);
+    if (!partner) return;
+    if (!this.partnerSet || this.partnerSet !== partner.id) {
+      this.partnerSet = partner.id;
+      this.framePartner();
+    }
+  }
+  private partnerSet: string | null = null;
+
+  private animateNpcs(dt: number) {
+    for (const npc of this.npcs.values()) {
+      if (!npc.char.group.visible) continue;
+      const dist = npc.char.group.position.distanceTo(this.player.pos);
+      if (dist < 4.5 && !this.dialogue.active && (this.basket.active === false)) {
+        npc.char.faceTowards(this.player.pos, dt, 3.2);
+      }
+      npc.char.update(dt, false, 0);
+    }
+  }
+
+  private updateObjective() {
+    const obj = this.objective;
+    if (!obj) return;
+    const dx = this.player.pos.x - obj.pos.x;
+    const dz = this.player.pos.z - obj.pos.z;
+    const dy = Math.abs(this.player.pos.y - obj.pos.y);
+    if (Math.hypot(dx, dz) < obj.radius && dy < 3.5) {
+      this.objective = null;
+      this.marker.visible = false;
+      this.ui.setObjectiveSub('✓ ' + t('ui.done'));
+      this.audio.petal();
+      const cb = obj.resolve;
+      window.setTimeout(cb, 220);
+    }
+  }
+
+  private animateMarker(dt: number) {
+    if (!this.marker.visible) return;
+    const t = performance.now() * 0.001;
+    this.marker.children[0].rotation.z = t * 0.6;
+    const gem = this.marker.getObjectByName('gem')!;
+    gem.rotation.y = t * 1.4;
+    gem.position.y = 1.9 + Math.sin(t * 2) * 0.12;
+    const s = 1 + Math.sin(t * 2.4) * 0.06;
+    this.marker.children[0].scale.setScalar(s);
+    this.marker.children[2].rotation.y = t * 0.4;
+    void dt;
+  }
+
+  private updateNotesVisual(dt: number) {
+    const t = performance.now() * 0.001;
+    for (const nm of this.noteMeshes) {
+      if (!nm.mesh.visible) continue;
+      nm.mesh.rotation.y = t * 0.7;
+      nm.mesh.position.y = (nm.mesh.userData.baseY ?? (nm.mesh.userData.baseY = nm.mesh.position.y)) + Math.sin(t * 1.5 + nm.mesh.position.x) * 0.08;
+    }
+    void dt;
+  }
+
+  private onResize() {
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.rig.resize(window.innerWidth / window.innerHeight);
+    this.rig.camera.updateProjectionMatrix();
+  }
+}
+
+const NPC_NAMES: Record<string, { ru: string; en: string }> = {
+  chips: { ru: 'Чипс', en: 'Chips' },
+  mimi: { ru: 'Мими', en: 'Mimi' },
+  van: { ru: 'Ван', en: 'Van' },
+  noah: { ru: 'Ноа', en: 'Noah' },
+  dawn: { ru: 'Дон', en: 'Dawn' },
+};
+
+const CHAR_LOOKS: Record<string, ConstructorParameters<typeof Character>[0]> = {
+  kai: {
+    skin: '#f0c9a4', hair: '#2b2330', hairStyle: 'short', top: '#31507a', bottom: '#2b3346',
+    shoes: '#eee9e1', accent: '#e9e4da', accessory: 'camera', height: 1.74,
+  },
+  chips: {
+    skin: '#8b5a3c', hair: '#1f1a1c', hairStyle: 'long', top: '#f4f6f8', bottom: '#22405f',
+    shoes: '#f6f6f6', accent: '#38d6c2', height: 1.87, build: 1.05, hairHighlight: '#2b2426',
+  },
+  mimi: {
+    skin: '#f6d6b6', hair: '#c96d8c', hairStyle: 'bob', top: '#ffb3c8', bottom: '#3a3f55',
+    shoes: '#2c2c34', accent: '#ffe6ee', skirt: true, accessory: 'camera', height: 1.62,
+  },
+  van: {
+    skin: '#eccfae', hair: '#d9c9a0', hairStyle: 'spiky', top: '#3b4a63', bottom: '#22293a',
+    shoes: '#d8d8dc', accent: '#8fa3bd', height: 1.9, build: 1.04,
+  },
+  noah: {
+    skin: '#e6b98c', hair: '#5a3a22', hairStyle: 'short', top: '#4b7f5a', bottom: '#2e3648',
+    shoes: '#e2ded4', accent: '#cfe8d4', height: 1.78,
+  },
+  dawn: {
+    skin: '#c98d63', hair: '#2f2a33', hairStyle: 'wavy', top: '#e8c96a', bottom: '#4a3f55',
+    shoes: '#f0ece0', accent: '#fff0bf', skirt: true, height: 1.66, accessory: 'headphones',
+  },
+};

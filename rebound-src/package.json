@@ -1,0 +1,28 @@
+{
+  "name": "rebound-of-the-heart-game",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Rebound of the Heart — 3D fan game (Three.js + TypeScript)",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "smoke": "tsx scripts/smoke.ts",
+    "vo:manifest": "node scripts/vo-manifest.mjs",
+    "smoke:dom": "tsx scripts/dom-smoke.ts",
+    "test": "tsx scripts/smoke.ts && tsx scripts/dom-smoke.ts"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "@types/jsdom": "^30.0.0",
+    "@types/three": "^0.187.0",
+    "jsdom": "^31.3.0",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.0",
+    "vite": "^7.1.0"
+  }
+}
