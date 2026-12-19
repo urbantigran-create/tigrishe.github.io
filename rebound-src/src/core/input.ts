@@ -64,11 +64,22 @@ export class Input {
 
   private bindPointer() {
     const el = this.canvas;
-    el.addEventListener('pointerdown', (e) => {
+    // Dragging has to start anywhere on the viewport except a real control:
+    // the old canvas-only listener died whenever a HUD strip happened to be
+    // under the finger, which read as "the camera does not turn".
+    const onDown = (e: PointerEvent) => {
       if (!this.enabled) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.('button, input, select, textarea, .screen, .dialogue, .joystick, .btn')) return;
       if (e.pointerType === 'mouse') this.dragging = true;
       this.pointerLook.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try { (e.currentTarget as HTMLElement | null)?.setPointerCapture?.(e.pointerId); } catch { /* capture is a nicety */ }
+    };
+    el.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointerdown', (e) => {
+      if (e.target === el) return; // already handled by the canvas listener
+      onDown(e);
     });
     window.addEventListener('pointermove', (e) => {
       if (!this.enabled) return;

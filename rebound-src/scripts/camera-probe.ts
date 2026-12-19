@@ -159,10 +159,24 @@ check('camera stays outside the character against the wall', distance() > 0.9, `
 // ── 4. pitch is clamped and the camera stays above the floor ──────────────
 game.rig.applyLook(new THREE.Vector2(0, 40));
 settle(20);
-check('pitch is clamped looking up', game.rig.pitch <= 0.96, game.rig.pitch.toFixed(2));
+check('pitch is clamped looking up', game.rig.pitch <= 1.001, game.rig.pitch.toFixed(2));
 game.rig.applyLook(new THREE.Vector2(0, -40));
 settle(20);
-check('pitch is clamped looking down', game.rig.pitch >= -0.56, game.rig.pitch.toFixed(2));
+check('pitch is clamped looking down', game.rig.pitch >= -0.621, game.rig.pitch.toFixed(2));
+// the orbit has to be able to look *up* at the character, not only down
+check('camera can swing below the eye line', game.rig.pitch < -0.3, game.rig.pitch.toFixed(2));
+
+// ── 5. player look wins over a scripted cut, and yaw stays bounded ─────────
+game.rig.follow();
+game.rig.cutTo(new THREE.Vector3(0, 3, 30), new THREE.Vector3(0, 1, 20));
+game.rig.applyLook(new THREE.Vector2(0.5, 0));
+check('a drag takes the camera back from a cutscene', game.rig.mode === 'follow', game.rig.mode);
+const yawBefore = game.rig.yaw;
+game.rig.cutTo(new THREE.Vector3(0, 3, 30), new THREE.Vector3(0, 1, 20));
+check('a scripted cut cannot steal it back immediately', game.rig.mode === 'follow', game.rig.mode);
+game.rig.applyLook(new THREE.Vector2(200, 0));
+check('yaw is wrapped into [-PI, PI]', Math.abs(game.rig.yaw) <= Math.PI + 0.001, game.rig.yaw.toFixed(2));
+void yawBefore;
 check('camera stays above the floor', cam().y > playerPos().y + 0.2, `y=${cam().y.toFixed(2)}`);
 
 console.log(`\nCAMERA PROBE ${failed === 0 ? 'OK' : 'FAILED'} — ${ok} ok, ${failed} failed`);

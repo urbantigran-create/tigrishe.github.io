@@ -29,6 +29,8 @@ export class CameraRig {
   minY = 0.7;
   colliders: Collider[] = [];
   private camRadius = 0.34;
+  /** Seconds during which a scripted cut is ignored because the player just looked. */
+  private lookHold = 0;
 
   constructor(aspect: number) {
     this.camera = new THREE.PerspectiveCamera(58, aspect, 0.1, 420);
@@ -44,11 +46,19 @@ export class CameraRig {
 
   applyLook(look: THREE.Vector2) {
     if (!this.allowLook) return;
+    if (look.x === 0 && look.y === 0) return;
+    // A cutscene takes the camera away; the moment the player touches the mouse
+    // or the stick we hand it straight back, otherwise the drag feels dead.
+    if (this.mode === 'cutscene') this.follow();
+    this.lookHold = 2.5;
     this.yaw -= look.x * this.sensitivity;
     this.pitch += look.y * this.sensitivity;
-    const min = this.mode === 'photo' ? -0.65 : -0.55;
-    const max = this.mode === 'photo' ? 1.0 : 0.95;
+    const min = this.mode === 'photo' ? -0.85 : -0.62;
+    const max = this.mode === 'photo' ? 1.05 : 1.0;
     this.pitch = Math.max(min, Math.min(max, this.pitch));
+    // keep the angle bounded: an ever-growing float drifts after minutes of play
+    const TAU = Math.PI * 2;
+    this.yaw = ((this.yaw + Math.PI) % TAU + TAU) % TAU - Math.PI;
   }
 
   forward(out = new THREE.Vector3()) {
@@ -75,13 +85,16 @@ export class CameraRig {
   }
 
   update(dt: number, focus: THREE.Vector3, moving: number) {
+    if (this.lookHold > 0) this.lookHold = Math.max(0, this.lookHold - dt);
     this.dist += (this.targetDist - this.dist) * Math.min(1, dt * 4);
     if (this.mode === 'follow') {
       this.followFocus.lerp(focus, Math.min(1, dt * 10));
       const off = this.offset();
       const focusPos = this.followFocus.clone();
       const desired = focusPos.clone().add(off);
-      if (desired.y < focusPos.y - 0.4) desired.y = focusPos.y - 0.4;
+      // only the floor limits how low the camera can swing — an old -0.4 clamp
+      // killed the whole upward part of the orbit
+      if (desired.y < this.minY) desired.y = this.minY;
       // The boom only ever gets *shortened* by geometry, never pushed sideways:
       // that keeps the camera orbiting the character instead of sliding off it.
       const pivot = focusPos.clone();
@@ -93,9 +106,10 @@ export class CameraRig {
         t = 0.14;
       }
       const goal = pivot.clone().lerp(desired, t);
-      goal.y = Math.max(goal.y, focusPos.y + 0.35);
       if (goal.y < this.minY) goal.y = this.minY;
-      this.pos.lerp(goal, Math.min(1, dt * 12));
+      // short booms snap, because easing into a wall looks worse than a cut
+      const rate = goal.distanceTo(pivot) < 0.9 ? dt * 26 : dt * 12;
+      this.pos.lerp(goal, Math.min(1, rate));
       this.camera.position.copy(this.pos);
       this.bobT += dt * (4 + moving * 10);
       const bob = Math.sin(this.bobT) * 0.02 * moving;
@@ -147,6 +161,10 @@ export class CameraRig {
   }
 
   cutTo(pos: THREE.Vector3, look: THREE.Vector3, instant = false) {
+    // The chapter scripts call cutTo on every beat. If the player is actively
+    // orbiting, that turns into a tug of war and the camera looks frozen, so a
+    // fresh look wins for a couple of seconds.
+    if (this.lookHold > 0) return;
     this.mode = 'cutscene';
     this.fixedPos.copy(pos);
     this.fixedLook.copy(look);

@@ -9,7 +9,7 @@
  * elbow joints) so the walk/run cycle actually bends limbs.
  */
 import * as THREE from 'three';
-import { addOutline, canvasTexture, flat, mixHex, ribbon, shirtTexture, teePrint, toon } from './anime';
+import { addOutline, canvasTexture, flat, mixHex, ribbon, shirtTexture, taperedTube, teePrint, toon } from './anime';
 import { FaceAtlas, type Emotion, type MouthShape } from './animeFace';
 import type { FaceStyle } from './animeFace';
 
@@ -70,7 +70,7 @@ export interface CharacterOptions {
   proportions?: number;
 }
 
-const HEAD_R = 0.134;
+const HEAD_R = 0.1435;   // ~7.4 heads tall at 1.74 m, the anime-friendly middle
 
 /** Shared skull deformation: tapers the jaw into a soft anime chin. */
 function taperHead(geo: THREE.BufferGeometry, amount = 3.2, start = 0.034) {
@@ -193,9 +193,12 @@ export class Character {
       const hip = new THREE.Mesh(new THREE.SphereGeometry(0.079, 14, 12), hipM);
       hip.scale.set(1, 0.92, 1);
       root.add(hip);
-      const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.083, 0.31, 5, 16), legM);
-      thigh.position.y = -0.215;
-      thigh.scale.set(1, 1, 0.98);
+      // quad belly + taper toward the knee instead of one capsule radius
+      const thigh = new THREE.Mesh(
+        taperedTube(0.088, 0.058, 0.435, { bulge: 0.008, bulgeAt: 0.32, flat: 0.93, seg: 18, rings: 14 }),
+        legM,
+      );
+      thigh.position.y = 0.012;
       thigh.castShadow = true;
       addOutline(thigh, 0.028);
       root.add(thigh);
@@ -216,11 +219,14 @@ export class Character {
       }
 
       shin.position.y = -0.42;
-      const knee = new THREE.Mesh(new THREE.SphereGeometry(0.067, 14, 12), legM);
-      knee.scale.set(1, 0.95, 1);
+      const knee = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 12), legM);
+      knee.scale.set(1, 0.9, 0.95);
       shin.add(knee);
-      const calf = new THREE.Mesh(new THREE.CapsuleGeometry(0.064, 0.26, 5, 14), legM);
-      calf.position.y = -0.185;
+      const calf = new THREE.Mesh(
+        taperedTube(0.057, 0.031, 0.36, { bulge: 0.011, bulgeAt: 0.24, flat: 0.88, seg: 16, rings: 12 }),
+        legM,
+      );
+      calf.position.y = -0.01;
       calf.castShadow = true;
       addOutline(calf, 0.026);
       shin.add(calf);
@@ -239,8 +245,11 @@ export class Character {
 
       const foot = new THREE.Group();
       foot.position.set(0, -0.36, 0.012);
-      const shoeBody = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.076, 0.19), shoeM);
-      shoeBody.position.set(0, -0.03, 0.028);
+      // rounded upper instead of a box: a sneaker is wider at the ball, narrow
+      // at the heel and lifts slightly over the toes
+      const shoeBody = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), shoeM);
+      shoeBody.scale.set(0.052, 0.046, 0.108);
+      shoeBody.position.set(0, -0.026, 0.030);
       shoeBody.castShadow = true;
       addOutline(shoeBody, 0.026);
       const toe = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 10), shoeM);
@@ -256,6 +265,12 @@ export class Character {
       const sole = new THREE.Mesh(new THREE.BoxGeometry(0.112, 0.034, 0.212), soleM);
       sole.position.set(0, -0.076, 0.032);
       addOutline(sole, 0.022);
+      // ankle collar: the opening the foot disappears into
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.043, 0.011, 8, 18), shoeM);
+      collar.rotation.x = Math.PI / 2 - 0.12;
+      collar.scale.set(1.06, 1.0, 0.86);
+      collar.position.set(0, 0.012, -0.012);
+      foot.add(collar);
       // laces
       for (let i = 0; i < 3; i++) {
         const lace = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.006, 0.012), flat('#f6f4ef'));
@@ -337,9 +352,19 @@ export class Character {
 
     if (o.shorts) {
       // the seat is static, the leg openings live on the thighs (see buildLegs)
-      const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.118, 0.126, 0.2, 18), bottomM);
-      seat.position.y = -0.055;
-      seat.scale.z = 0.9;
+      // rounded hem instead of a straight-sided box
+      const seatProfile = [
+        new THREE.Vector2(0.001, -0.112),
+        new THREE.Vector2(0.070, -0.108),
+        new THREE.Vector2(0.097, -0.086),
+        new THREE.Vector2(0.106, -0.040),
+        new THREE.Vector2(0.105, 0.006),
+        new THREE.Vector2(0.098, 0.044),
+        new THREE.Vector2(0.001, 0.050),
+      ];
+      const seat = new THREE.Mesh(new THREE.LatheGeometry(seatProfile, 20), bottomM);
+      seat.position.y = -0.052;
+      seat.scale.z = 0.84;
       addOutline(seat, 0.026);
       this.hips.add(seat);
     }
@@ -348,18 +373,22 @@ export class Character {
     this.hips.add(this.spine);
     this.spine.position.y = 0.11;
 
+    // Hips → waist → rib cage → chest → clavicle shelf. The old profile was a
+    // near-cone, which is why the tee read as a paper bag.
     const torsoPts: THREE.Vector2[] = [
-      new THREE.Vector2(0.001, -0.075),
-      new THREE.Vector2(0.09, -0.07),
-      new THREE.Vector2(0.098, 0.0),
-      new THREE.Vector2(0.104, 0.07),
-      new THREE.Vector2(0.112, 0.15),
-      new THREE.Vector2(0.122, 0.24),
-      new THREE.Vector2(0.138, 0.30),
-      new THREE.Vector2(0.139, 0.35),
-      new THREE.Vector2(0.135, 0.395),
-      new THREE.Vector2(0.062, 0.415),
-      new THREE.Vector2(0.001, 0.42),
+      new THREE.Vector2(0.001, -0.078),
+      new THREE.Vector2(0.086, -0.074),
+      new THREE.Vector2(0.092, -0.010),
+      new THREE.Vector2(0.090, 0.055),
+      new THREE.Vector2(0.100, 0.120),
+      new THREE.Vector2(0.114, 0.190),
+      new THREE.Vector2(0.126, 0.255),
+      new THREE.Vector2(0.132, 0.310),
+      new THREE.Vector2(0.130, 0.355),
+      new THREE.Vector2(0.118, 0.392),
+      new THREE.Vector2(0.088, 0.412),
+      new THREE.Vector2(0.060, 0.424),
+      new THREE.Vector2(0.001, 0.430),
     ];
     const torsoGeo = new THREE.LatheGeometry(torsoPts, 22);
     const torsoScale = new THREE.Vector3(1, 1, 0.78);
@@ -381,6 +410,16 @@ export class Character {
     const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.058, 0.105, 14), neckM);
     neck.position.y = 0.432;
     this.spine.add(neck);
+
+    // trapezius: fills the corner between neck and shoulder, the single detail
+    // that separates a person from a mannequin in a front view
+    for (const side of [-1, 1] as const) {
+      const trap = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 10), topM);
+      trap.scale.set(1.45, 0.5, 0.85);
+      trap.position.set(0.052 * side, 0.398, -0.004);
+      trap.rotation.z = -0.30 * side;
+      this.spine.add(trap);
+    }
 
     // collarbone / neckline skin patch
     const neckline = new THREE.Mesh(new THREE.SphereGeometry(0.062, 14, 10), skinM);
@@ -485,15 +524,21 @@ export class Character {
       shoulder.scale.set(1, 0.82, 0.92);
       shoulder.position.set(-0.006 * side, 0.006, 0);
       root.add(shoulder);
-      const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.18, 4, 12), armM);
-      upper.position.y = -0.155;
+      const upper = new THREE.Mesh(
+        taperedTube(0.056, 0.041, 0.275, { bulge: 0.007, bulgeAt: 0.42, flat: 0.95, seg: 14, rings: 12 }),
+        armM,
+      );
+      upper.position.y = -0.015;
       upper.castShadow = true;
       addOutline(upper, 0.026);
       root.add(upper);
 
       if (!sleeveLong) {
-        const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.058, 0.15, 12), outerM);
-        sleeve.position.y = -0.048;
+        const sleeve = new THREE.Mesh(
+          taperedTube(0.063, 0.052, 0.155, { seg: 14, rings: 6 }),
+          outerM,
+        );
+        sleeve.position.y = 0.026;
         addOutline(sleeve, 0.026);
         root.add(sleeve);
       }
@@ -502,8 +547,11 @@ export class Character {
       const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.047, 12, 10), armM);
       fore.add(elbow);
       fore.rotation.x = -0.16;
-      const lower = new THREE.Mesh(new THREE.CapsuleGeometry(0.046, 0.145, 4, 12), armM);
-      lower.position.y = -0.106;
+      const lower = new THREE.Mesh(
+        taperedTube(0.047, 0.027, 0.235, { bulge: 0.006, bulgeAt: 0.26, flat: 0.93, seg: 14, rings: 12 }),
+        armM,
+      );
+      lower.position.y = -0.008;
       lower.castShadow = true;
       addOutline(lower, 0.024);
       fore.add(lower);
@@ -516,17 +564,25 @@ export class Character {
 
       const handGroup = new THREE.Group();
       handGroup.position.y = -0.242;
-      const palm = new THREE.Mesh(new THREE.SphereGeometry(0.043, 12, 10), skinM);
-      palm.scale.set(0.86, 1.15, 0.62);
+      const palm = new THREE.Mesh(new THREE.SphereGeometry(0.040, 12, 10), skinM);
+      palm.scale.set(0.80, 1.05, 0.55);
       palm.castShadow = true;
       addOutline(palm, 0.02);
-      const fingers = new THREE.Mesh(new THREE.SphereGeometry(0.037, 12, 8), skinM);
-      fingers.scale.set(0.82, 0.9, 0.55);
-      fingers.position.set(0, -0.045, 0.004);
+      for (let i = 0; i < 4; i++) {
+        const length = [0.045, 0.05, 0.048, 0.04][i];
+        const finger = new THREE.Mesh(
+          taperedTube(0.0095, 0.007, length, { seg: 8, rings: 4 }),
+          skinM,
+        );
+        finger.position.set((i - 1.5) * 0.0105, -0.040, 0.004 + Math.abs(i - 1.5) * 0.002);
+        finger.rotation.x = 0.22;
+        finger.castShadow = true;
+        handGroup.add(finger);
+      }
       const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.014, 0.026, 3, 8), skinM);
       thumb.position.set(-0.031 * side, -0.008, 0.012);
       thumb.rotation.z = side * 0.5;
-      handGroup.add(palm, fingers, thumb);
+      handGroup.add(palm, thumb);
       fore.add(handGroup);
 
       root.add(fore);
@@ -997,7 +1053,8 @@ export class Character {
       flash.position.set(0.034, 0.038, 0.016);
       addOutline(cam, 0.02);
       g.add(cam, lens, ring, flash);
-      g.position.set(-0.07, 0.03, 0.085);
+      // hung at the hip on its strap, the way Kai carries it
+      g.position.set(-0.088, -0.028, 0.088);
       g.rotation.z = 0.12;
       this.spine.add(g);
       // thin neck strap

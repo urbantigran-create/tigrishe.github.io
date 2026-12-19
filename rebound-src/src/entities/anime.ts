@@ -52,6 +52,69 @@ export function flat(color: string, opts: { opacity?: number; map?: THREE.Textur
   });
 }
 
+// ── tapered limb ────────────────────────────────────────────────────────────
+export interface TubeOptions {
+  /** Extra radius at the muscle belly, in metres. */
+  bulge?: number;
+  /** Where the belly sits along the limb, 0 = top, 1 = bottom. */
+  bulgeAt?: number;
+  /** Depth squash: a thigh is not a pipe. */
+  flat?: number;
+  seg?: number;
+  rings?: number;
+}
+
+/**
+ * A limb that tapers from `rTop` to `rBottom` with an optional muscle belly.
+ *
+ * Capsules have one radius for the whole limb, which is why arms and legs read
+ * as tubes. This builds the same silhouette the Blender body uses: a cone with
+ * a gaussian swell for the biceps, the quads and the calf.
+ */
+export function taperedTube(rTop: number, rBottom: number, length: number, opts: TubeOptions = {}) {
+  const { bulge = 0, bulgeAt = 0.35, flat = 1, seg = 16, rings = 12 } = opts;
+  const pos: number[] = [];
+  const idx: number[] = [];
+  const radiusAt = (t: number) => {
+    let r = rTop + (rBottom - rTop) * Math.pow(t, 0.85);
+    if (bulge) r += bulge * Math.exp(-((t - bulgeAt) ** 2) / 0.045);
+    return r;
+  };
+  for (let i = 0; i <= rings; i++) {
+    const t = i / rings;
+    const r = radiusAt(t);
+    const y = -t * length;
+    for (let s = 0; s < seg; s++) {
+      const a = (s / seg) * Math.PI * 2;
+      pos.push(Math.cos(a) * r, y, Math.sin(a) * r * flat);
+    }
+  }
+  for (let i = 0; i < rings; i++) {
+    for (let s = 0; s < seg; s++) {
+      const a = i * seg + s;
+      const b = i * seg + ((s + 1) % seg);
+      const c = (i + 1) * seg + ((s + 1) % seg);
+      const d = (i + 1) * seg + s;
+      idx.push(a, b, c, a, c, d);
+    }
+  }
+  // flat caps so the seam is closed under the joint spheres
+  const topCentre = pos.length / 3;
+  pos.push(0, 0, 0);
+  const bottomCentre = pos.length / 3;
+  pos.push(0, -length, 0);
+  for (let s = 0; s < seg; s++) {
+    idx.push(topCentre, (s + 1) % seg, s);
+    const base = rings * seg;
+    idx.push(bottomCentre, base + s, base + ((s + 1) % seg));
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 // ── outline ─────────────────────────────────────────────────────────────────
 // Screen-space inverted hull: every line is the same width in pixels no matter
 // how far the camera is, the way cel-shaded games draw them. A world-space hull
