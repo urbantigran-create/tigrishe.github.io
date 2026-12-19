@@ -14,7 +14,8 @@
     "test": "tsx scripts/smoke.ts && tsx scripts/dom-smoke.ts",
     "city:probe": "tsx scripts/city-probe.ts",
     "preview:city": "tsx scripts/render-city.ts",
-    "camera:probe": "tsx scripts/camera-probe.ts"
+    "camera:probe": "tsx scripts/camera-probe.ts",
+    "capture": "node scripts/capture.mjs"
   },
   "dependencies": {
     "three": "0.187.0"

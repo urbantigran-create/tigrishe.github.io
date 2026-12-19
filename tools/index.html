@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Инструменты для Rebound — как включить</title>
+<meta name="description" content="Видеоинструкция и чеклист: какие инструменты добавить, чтобы агент делал игру быстрее и качественнее." />
+<link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+<header class="hero">
+  <div class="hero-glow"></div>
+  <div class="wrap">
+    <p class="kicker">Rebound of the Heart · рабочая среда</p>
+    <h1>Как дать мне инструменты,<br>чтобы я работал <em>быстрее</em></h1>
+    <p class="lede">Шесть шагов: браузер, Blender, сеть до ассетов, озвучка, сканы комикса и данные об устройстве.
+      Всё, что можно включить на твоей стороне — с точными командами. Плюс обходной путь, который работает уже сегодня.</p>
+    <div class="hero-actions">
+      <a class="btn primary" href="#video">▶ Смотреть инструкцию</a>
+      <a class="btn" href="#cards">Чеклист</a>
+    </div>
+  </div>
+</header>
+
+<main>
+<!-- ─────────────────────────── VIDEO ─────────────────────────── -->
+<section id="video" class="section">
+  <div class="wrap">
+    <h2>Видеоинструкция <span class="tag">озвучено</span></h2>
+
+    <div class="player" id="player">
+      <div class="stage">
+        <div class="slide" data-i="0">
+          <div class="slide-num">01</div>
+          <h3>Главное — браузер</h3>
+          <div class="art art-browser">
+            <div class="win"><div class="bar"></div><div class="body"><div class="img"></div><div class="lines"><i></i><i></i><i></i></div></div></div>
+          </div>
+          <p>Playwright + Chromium: я сам открываю игру, делаю скриншоты, ловлю ошибки консоли и шейдеров, прогоняю драг и тапы.</p>
+        </div>
+        <div class="slide" data-i="1">
+          <div class="slide-num">02</div>
+          <h3>Blender</h3>
+          <div class="art art-blender">
+            <div class="cube"><i></i><i></i><i></i></div>
+          </div>
+          <p>Headless <code>bpy</code>: скульптурные модели и экспорт в GLB вместо процедурных мешей.</p>
+        </div>
+        <div class="slide" data-i="2">
+          <div class="slide-num">03</div>
+          <h3>Сеть до ассетов</h3>
+          <div class="art art-net">
+            <div class="node"></div><div class="node"></div><div class="node"></div><div class="node"></div>
+          </div>
+          <p>CDN и папка с лицензированными текстурами, шрифтами, HDRI и моделями в репозитории.</p>
+        </div>
+        <div class="slide" data-i="3">
+          <div class="slide-num">04</div>
+          <h3>Озвучка</h3>
+          <div class="art art-voice">
+            <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <p>TTS-ключ в песочнице или готовые файлы в репозитории: сейчас у меня 10 клипов за шаг.</p>
+        </div>
+        <div class="slide" data-i="4">
+          <div class="slide-num">05</div>
+          <h3>Материалы</h3>
+          <div class="art art-pages">
+            <div class="page"></div><div class="page"></div><div class="page"></div>
+          </div>
+          <p>Сканы страниц webtoon в высоком разрешении — чтобы костюмы и лица совпадали, а не угадывались.</p>
+        </div>
+        <div class="slide" data-i="5">
+          <div class="slide-num">06</div>
+          <h3>Профиль устройства</h3>
+          <div class="art art-phone">
+            <div class="phone"><div></div></div>
+          </div>
+          <p>Модель телефона и браузер, на которых ты тестируешь, — я настрою качество и мобильные жесты под них.</p>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="btn primary" id="play">▶ Играть</button>
+        <div class="progress" id="progress"><div class="fill" id="fill"></div></div>
+        <button class="btn ghost" id="mute" title="Звук">🔊</button>
+        <span class="time" id="time">0:00</span>
+      </div>
+      <div class="captions" id="captions"></div>
+      <div class="dots" id="dots"></div>
+    </div>
+
+    <details class="script">
+      <summary>Текст озвучки (если видео без звука)</summary>
+      <ol id="scriptList"></ol>
+    </details>
+  </div>
+</section>
+
+<!-- ─────────────────────────── CARDS ─────────────────────────── -->
+<section id="cards" class="section alt">
+  <div class="wrap">
+    <h2>Что и как добавить</h2>
+    <p class="sub">Порядок — по влиянию на результат. Первый пункт даёт больше всего.</p>
+
+    <article class="card" data-check="browser">
+      <div class="card-head">
+        <span class="badge">1</span>
+        <h3>Браузер в песочнице (Playwright + Chromium)</h3>
+        <span class="impact">×3 к скорости проверок</span>
+      </div>
+      <p><strong>Зачем:</strong> без браузера я не вижу WebGL. Всё, что живёт только в реальном рендере — шейдеры, блики, столкновение камеры, тапы на телефоне — доходит до тебя первым. С браузером я сам снимаю скриншоты каждой локации, гоняю сценарии «драг → поворот → шаг» и читаю ошибки из консоли.</p>
+      <p><strong>Что нужно от платформы:</strong> образ с системными библиотеками Chromium и самим браузером. Ubuntu/Debian:</p>
+      <pre><code>sudo apt-get update &amp;&amp; sudo apt-get install -y \
+  libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libcups2 \
+  libdrm2 libgbm1 libxkbcommon0 libxcomposite1 libxdamage1 \
+  libxrandr2 libxfixes3 libasound2 libpango-1.0-0 libcairo2
+npx playwright install --with-deps chromium</code></pre>
+      <p>Проверка одной командой (я запускаю её сам):</p>
+      <pre><code>cd rebound-src &amp;&amp; npx playwright --version \
+  &amp;&amp; node -e "require('playwright').chromium.launch().then(b=>b.close()).then(()=>console.log('BROWSER OK'))"</code></pre>
+      <p class="warn">Я уже пробовал обойтись без платформы: скачал headless-Chromium из npm (<code>@sparticuz/chromium</code>). Бинарник запускается и падает на <code>libnspr4.so</code> — системных библиотек нет, и из npm/pypi их не достать.</p>
+      <div class="row"><button class="btn small" data-copy="apt">Скопировать apt-пакет</button></div>
+    </article>
+
+    <article class="card" data-check="blender">
+      <div class="card-head">
+        <span class="badge">2</span>
+        <h3>Blender (headless)</h3>
+        <span class="impact">скульптура вместо кода</span>
+      </div>
+      <p><strong>Зачем:</strong> сейчас модели персонажей — процедурные (сферы, капсулы, текстуры лиц). Это быстро правится, но это не скульптура. С Blender я делаю меш, UV, скелет и экспортирую <code>.glb</code>, который игра грузит как обычный ассет.</p>
+      <p><strong>Вариант А (проще всего):</strong> пакет <code>bpy</code> с PyPI — он уже доступен, я скачал 374 МБ колесо.</p>
+      <pre><code>pip install bpy
+python -c "import bpy; print(bpy.app.version_string)"</code></pre>
+      <p class="warn">Колесо скачивается, но импорт падает на <code>libXrender.so.1</code>. Значит: нужны системные библиотеки X/GL — они и есть тот самый пункт, который может добавить только платформа.</p>
+      <pre><code>sudo apt-get install -y libxrender1 libxi6 libxxf86vm1 libxfixes3 \
+  libxext6 libx11-6 libsm6 libice6 libgl1 libglu1-mesa</code></pre>
+      <p><strong>Вариант Б:</strong> бинарник <code>blender</code> в образе + вызов <code>blender --background --python script.py</code>.</p>
+    </article>
+
+    <article class="card" data-check="net">
+      <div class="card-head">
+        <span class="badge">3</span>
+        <h3>Сеть до ассетов</h3>
+        <span class="impact">текстуры и модели</span>
+      </div>
+      <p><strong>Зачем:</strong> у меня открыты только <code>github.com</code>, <code>codeload.github.com</code>, <code>api.github.com</code>, <code>registry.npmjs.org</code>, <code>pypi.org</code>, <code>files.pythonhosted.org</code>. Поэтому текстуры я генерирую сам в canvas, а не беру готовые.</p>
+      <p><strong>Что добавить (любое из):</strong></p>
+      <ul>
+        <li>разрешить домены CDN: <code>cdn.jsdelivr.net</code>, <code>unpkg.com</code>, <code>fonts.gstatic.com</code>, <code>*.polyhaven.com</code> (HDRI и PBR);</li>
+        <li>или просто положить ассеты в репозиторий: <code>rebound-src/public/assets/</code> — этого достаточно, git мне доступен.</li>
+      </ul>
+      <pre><code>rebound-src/public/assets/
+  textures/   ← плитка, асфальт, паркет, ткань
+  models/     ← .glb персонажей и предметов
+  hdri/       ← окружение для света
+  fonts/      ← если нужен свой шрифт в UI</code></pre>
+    </article>
+
+    <article class="card" data-check="voice">
+      <div class="card-head">
+        <span class="badge">4</span>
+        <h3>Полная озвучка</h3>
+        <span class="impact">82 главы × 2 языка</span>
+      </div>
+      <p><strong>Зачем:</strong> встроенный инструмент даёт <strong>10 клипов за шаг</strong> и один голос на регистрацию. Полный VO кампании — это сотни клипов.</p>
+      <p><strong>Что добавить:</strong></p>
+      <ul>
+        <li>ключ TTS-сервиса в песочнице (переменная окружения) — тогда я генерирую клипы пачками и складываю в <code>public/vo/</code>;</li>
+        <li>или готовые файлы: <code>public/vo/ru/&lt;id&gt;.mp3</code> и <code>public/vo/en/&lt;id&gt;.mp3</code> — манифест уже есть, <code>npm run vo:manifest</code>.</li>
+      </ul>
+      <p class="warn">Не присылай ключи в чат — платформа должна прокинуть их как переменные окружения.</p>
+    </article>
+
+    <article class="card" data-check="refs">
+      <div class="card-head">
+        <span class="badge">5</span>
+        <h3>Материалы комикса</h3>
+        <span class="impact">точность образов</span>
+      </div>
+      <p><strong>Зачем:</strong> внешность я сейчас собираю по превью из поиска и описаниям. Отсюда «не похоже на оригинал»: детали костюмов и причёсок угаданы.</p>
+      <p><strong>Что нужно:</strong> страницы или панели в хорошем разрешении — по одному-два кадра на персонажа (лицо крупно + полный рост) и на ключевые сцены глав, которые попадут в игру. Достаточно положить в репозиторий:</p>
+      <pre><code>rebound-src/refs/
+  kai/  01.png 02.png
+  chips/ 01.png
+  dawn/ 01.png …</code></pre>
+      <p>И отдельно: какие именно главы экранизируем первыми (1–10? 30? 79–82?) и насколько близко к тексту.</p>
+    </article>
+
+    <article class="card" data-check="device">
+      <div class="card-head">
+        <span class="badge">6</span>
+        <h3>Данные об устройстве</h3>
+        <span class="impact">качество и жесты</span>
+      </div>
+      <p><strong>Зачем:</strong> я не знаю, где и как ты играешь, поэтому не могу настроить ни уровни качества, ни размеры зон нажатия.</p>
+      <ul>
+        <li>телефон (модель), ОС, браузер — или «ПК, Windows 11, Chrome»;</li>
+        <li>какой FPS считается нормой;</li>
+        <li>как удобнее камера: чувствительность, инверсия Y, дистанция;</li>
+        <li>скриншот или запись экрана, когда что-то ломается.</li>
+      </ul>
+    </article>
+  </div>
+</section>
+
+<!-- ─────────────────────── WORKAROUND ─────────────────────── -->
+<section id="workaround" class="section">
+  <div class="wrap">
+    <h2>Обходной путь, который работает уже сейчас</h2>
+    <p class="sub">Пока платформа не дала браузер — используй свой. Скрипт я написал и положил в репозиторий.</p>
+    <div class="split">
+      <div>
+        <h3><code>npm run capture</code></h3>
+        <p>Запускается <strong>на твоей машине</strong>: поднимает собранную игру, обходит локации по списку, делает скриншоты и кладёт их в <code>captures/</code> вместе с логом ошибок консоли. Дальше ты просто коммитишь папку — я её читаю и вижу то же, что и ты.</p>
+        <pre><code>cd rebound-src
+npm i -D playwright
+npx playwright install chromium
+npm run capture -- --url http://localhost:5180/rebound/</code></pre>
+        <p class="muted">Скрипт: <code>rebound-src/scripts/capture.mjs</code>. Умеет: главное меню, двор, город, кафе, дом Чипса, крышу, диалог, драг камеры на 90°. Ошибки JS складывает в <code>captures/console.log</code>.</p>
+      </div>
+      <div class="shot">
+        <div class="shot-bar"><i></i><i></i><i></i><span>captures/</span></div>
+        <ul class="files">
+          <li>menu.png</li>
+          <li>yard.png</li>
+          <li>city-street.png</li>
+          <li>city-cafe.png</li>
+          <li>chips-home.png</li>
+          <li>roof.png</li>
+          <li>dialogue.png</li>
+          <li>camera-orbit.png</li>
+          <li class="log">console.log</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─────────────────────── CHECKLIST ─────────────────────── -->
+<section id="checklist" class="section alt">
+  <div class="wrap">
+    <h2>Чеклист</h2>
+    <p class="sub">Отмечай — состояние хранится в браузере.</p>
+    <ul class="checklist" id="checklistList">
+      <li><label><input type="checkbox" data-k="browser" /><span><b>Браузер включён</b> — я запускаю <code>playwright</code> и вижу WebGL</span></label></li>
+      <li><label><input type="checkbox" data-k="blender" /><span><b>Blender работает</b> — <code>import bpy</code> не падает на libXrender</span></label></li>
+      <li><label><input type="checkbox" data-k="assets" /><span><b>Ассеты доступны</b> — папка <code>public/assets</code> или CDN</span></label></li>
+      <li><label><input type="checkbox" data-k="voice" /><span><b>Озвучка</b> — TTS-ключ или файлы в <code>public/vo</code></span></label></li>
+      <li><label><input type="checkbox" data-k="refs" /><span><b>Референсы</b> — сканы персонажей в <code>refs/</code></span></label></li>
+      <li><label><input type="checkbox" data-k="device" /><span><b>Устройство</b> — модель, браузер, FPS-цель</span></label></li>
+      <li><label><input type="checkbox" data-k="captures" /><span><b>Скриншоты</b> — <code>npm run capture</code> прогнан, папка в репозитории</span></label></li>
+    </ul>
+  </div>
+</section>
+
+<!-- ─────────────────────── FAQ ─────────────────────── -->
+<section id="faq" class="section">
+  <div class="wrap">
+    <h2>Коротко о главном</h2>
+    <dl class="faq">
+      <dt>Можно ли обойтись без браузера?</dt>
+      <dd>Да, но медленнее и вслепую. Сейчас у меня: jsdom-тесты (логика, диалоги, главы), офлайн-растеризатор (геометрия и материалы) и три пробы — <code>npm test</code>, <code>play</code>, <code>camera</code>, <code>city</code>. Это ловит логику, но не WebGL и не жесты.</dd>
+      <dt>Что даст самый большой прирост?</dt>
+      <dd>Браузер. Один пункт закрывает и визуальную проверку, и регрессии камеры/ввода, и мобильный вид, и запись превью для тебя.</dd>
+      <dt>А если платформа не может поменять образ?</dt>
+      <dd>Тогда работает связка «твой локальный <code>npm run capture</code> → папка <code>captures/</code> в репозитории → я читаю скриншоты». Плюс присылай скриншот с описанием, когда что-то ломается — это уже сильно ускоряет.</dd>
+      <dt>Ключи и пароли присылать?</dt>
+      <dd>Нет. Только переменные окружения на стороне платформы: я никогда не прошу и не храню доступы.</dd>
+    </dl>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p>Rebound of the Heart — фанатский проект по комиксу <b>octo_pie_</b> и <b>pokuyaki</b>. Страница-инструкция, не часть игры.</p>
+    <p><a href="../rebound.html">← Открыть игру</a> · <a href="../README.md">README</a></p>
+  </div>
+</footer>
+
+<script src="./app.js"></script>
+</body>
+</html>
