@@ -25,6 +25,7 @@ export interface FaceStyle {
   fang?: boolean;
   freckles?: boolean;
   glasses?: boolean;
+  bandaid?: boolean;
 }
 
 const SIZE = 512;
@@ -51,7 +52,11 @@ function ellipse(ctx: Ctx, x: number, y: number, rx: number, ry: number, rot = 0
 
 function moveTo(ctx: Ctx, x: number, y: number) { ctx.beginPath(); ctx.moveTo(x, y); }
 
-/** One anime eye: sclera, iris gradient, pupil, highlights, lash line. */
+/**
+ * One eye. Deliberately almond-shaped and *hooded* like the webtoon art: the
+ * upper lid covers the top of the iris, the lash is a soft wedge (not a 13px
+ * bar) and the highlights are small, so the face reads human at a distance.
+ */
 function drawEye(
   ctx: Ctx,
   cx: number,
@@ -66,118 +71,126 @@ function drawEye(
   ctx.translate(cx, cy);
   ctx.rotate(tilt);
 
-  const hh = h * 0.92 * Math.max(0.12, open);
+  const hh = h * 0.5 * Math.max(0.1, open);
 
   if (opts.closed || opts.crescent) {
     // closed / happy eye: a confident upward curve with a lash flick
     ctx.strokeStyle = style.lash;
     ctx.lineCap = 'round';
-    ctx.lineWidth = 13;
-    moveTo(ctx, -w * 0.5, h * 0.08);
-    ctx.quadraticCurveTo(0, opts.crescent ? -h * 0.34 : h * 0.3, w * 0.52, h * 0.02);
+    ctx.lineWidth = 9;
+    moveTo(ctx, -w * 0.46 * side, h * 0.04);
+    ctx.quadraticCurveTo(0, opts.crescent ? -h * 0.3 : h * 0.24, w * 0.46 * side, h * 0.0);
     ctx.stroke();
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = rgba(style.lash, 0.75);
-    moveTo(ctx, -w * 0.46, h * 0.02);
-    ctx.quadraticCurveTo(-w * 0.52, -h * 0.12, -w * 0.62, -h * 0.2);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = rgba(style.lash, 0.6);
+    moveTo(ctx, -w * 0.44 * side, h * 0.0);
+    ctx.quadraticCurveTo(-w * 0.5 * side, -h * 0.12, -w * 0.58 * side, -h * 0.17);
     ctx.stroke();
     ctx.restore();
     return;
   }
 
-  // ── eye white with a pointed outer corner
+  // ── almond eye white: sharp inner corner, slightly lifted outer corner
   const grd = ctx.createLinearGradient(0, -hh, 0, hh);
-  grd.addColorStop(0, '#efe6f5');
-  grd.addColorStop(0.55, '#ffffff');
-  grd.addColorStop(1, '#f7f0ff');
+  grd.addColorStop(0, '#e7dcea');
+  grd.addColorStop(0.5, '#fdfbfd');
+  grd.addColorStop(1, '#f4eef7');
   ctx.fillStyle = grd;
   ctx.beginPath();
-  ctx.moveTo(-w * 0.5 * side, hh * 0.18);
-  ctx.quadraticCurveTo(-w * 0.52 * side, -hh * 0.95, 0, -hh);
-  ctx.quadraticCurveTo(w * 0.52 * side, -hh * 0.92, w * 0.52 * side, -hh * 0.06);
-  ctx.quadraticCurveTo(w * 0.3 * side, hh * 0.92, 0, hh);
-  ctx.quadraticCurveTo(-w * 0.34 * side, hh * 0.86, -w * 0.5 * side, hh * 0.18);
+  ctx.moveTo(-w * 0.5 * side, hh * 0.30);
+  ctx.quadraticCurveTo(-w * 0.30 * side, -hh * 0.92, w * 0.10 * side, -hh * 0.98);
+  ctx.quadraticCurveTo(w * 0.46 * side, -hh * 0.92, w * 0.5 * side, -hh * 0.30);
+  ctx.quadraticCurveTo(w * 0.30 * side, hh * 0.92, -w * 0.08 * side, hh);
+  ctx.quadraticCurveTo(-w * 0.36 * side, hh * 0.86, -w * 0.5 * side, hh * 0.30);
   ctx.closePath();
   ctx.fill();
 
   ctx.save();
   ctx.clip();
 
-  // iris
-  const irx = w * 0.42;
-  const iry = Math.min(hh * 1.02, h * 0.5);
-  const icx = -w * 0.03 * side;
-  const icy = hh * 0.04;
+  // iris — big enough to touch both lids, like the comic, with a limbal ring
+  const irx = w * 0.37;
+  const iry = Math.min(hh * 1.18, h * 0.62);
+  const icx = w * 0.02 * side;
+  const icy = hh * 0.02;
   const ig = ctx.createLinearGradient(0, icy - iry, 0, icy + iry);
-  ig.addColorStop(0, shade(style.eyeDark, -0.12));
-  ig.addColorStop(0.45, style.eyeDark);
-  ig.addColorStop(0.72, style.eye);
-  ig.addColorStop(1, shade(style.eye, 0.18));
+  ig.addColorStop(0, shade(style.eyeDark, -0.16));
+  ig.addColorStop(0.42, style.eyeDark);
+  ig.addColorStop(0.74, style.eye);
+  ig.addColorStop(1, shade(style.eye, 0.12));
   ellipse(ctx, icx, icy, irx, iry);
   ctx.fillStyle = ig;
   ctx.fill();
 
-  // iris rim
-  ctx.lineWidth = 3.5;
-  ctx.strokeStyle = rgba(style.eyeDark, 0.85);
+  // limbal ring
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = rgba(shade(style.eyeDark, -0.22), 0.75);
   ctx.stroke();
 
   // pupil
-  ellipse(ctx, icx, icy + iry * 0.06, irx * 0.47, iry * 0.52);
-  ctx.fillStyle = shade(style.eyeDark, -0.3);
+  ellipse(ctx, icx, icy + iry * 0.05, irx * 0.4, iry * 0.44);
+  ctx.fillStyle = shade(style.eyeDark, -0.34);
   ctx.fill();
 
-  // inner glow at the bottom of the iris
-  const glow = ctx.createRadialGradient(icx, icy + iry * 0.55, 1, icx, icy + iry * 0.35, irx * 1.15);
-  glow.addColorStop(0, rgba(shade(style.eye, 0.45), 0.75));
-  glow.addColorStop(1, rgba(shade(style.eye, 0.45), 0));
-  ellipse(ctx, icx, icy + iry * 0.35, irx * 0.95, iry * 0.8);
+  // soft glow at the bottom of the iris
+  const glow = ctx.createRadialGradient(icx, icy + iry * 0.5, 1, icx, icy + iry * 0.3, irx * 1.1);
+  glow.addColorStop(0, rgba(shade(style.eye, 0.34), 0.5));
+  glow.addColorStop(1, rgba(shade(style.eye, 0.34), 0));
+  ellipse(ctx, icx, icy + iry * 0.3, irx * 0.9, iry * 0.7);
   ctx.fillStyle = glow;
   ctx.fill();
 
-  // highlights
-  ellipse(ctx, icx - irx * 0.38, icy - iry * 0.46, irx * 0.34, iry * 0.28, -0.5);
-  ctx.fillStyle = 'rgba(255,255,255,.96)';
+  // small catchlight (top-left) + a faint one at the bottom
+  ellipse(ctx, icx - irx * 0.34, icy - iry * 0.42, irx * 0.24, iry * 0.2, -0.4);
+  ctx.fillStyle = 'rgba(255,255,255,.92)';
   ctx.fill();
-  ellipse(ctx, icx + irx * 0.4, icy + iry * 0.42, irx * 0.16, iry * 0.13);
-  ctx.fillStyle = 'rgba(255,255,255,.8)';
+  ellipse(ctx, icx + irx * 0.34, icy + iry * 0.4, irx * 0.11, iry * 0.09);
+  ctx.fillStyle = 'rgba(255,255,255,.55)';
   ctx.fill();
 
-  // lid shadow inside the eye
-  const lid = ctx.createLinearGradient(0, -hh, 0, -hh * 0.12);
-  lid.addColorStop(0, rgba(style.lash, 0.42));
+  // hooded lid shadow: the top of the eye sits in shade, which is what makes
+  // an eye look heavy-lidded instead of staring
+  const lid = ctx.createLinearGradient(0, -hh * 1.05, 0, -hh * 0.1);
+  lid.addColorStop(0, rgba(style.lash, 0.5));
   lid.addColorStop(1, rgba(style.lash, 0));
-  ellipse(ctx, 0, -hh, w * 0.56, hh * 0.5);
+  ellipse(ctx, 0, -hh * 0.95, w * 0.6, hh * 0.62);
   ctx.fillStyle = lid;
   ctx.fill();
 
   ctx.restore();
 
-  // ── upper lash: thick, tapered, with an outer flick
+  // ── upper lash: soft wedge hugging the lid
   ctx.lineCap = 'round';
   ctx.fillStyle = style.lash;
   ctx.beginPath();
-  ctx.moveTo(-w * 0.56 * side, hh * 0.06);
-  ctx.quadraticCurveTo(-w * 0.5 * side, -hh * 1.12, 0, -hh * 1.16);
-  ctx.quadraticCurveTo(w * 0.5 * side, -hh * 1.08, w * 0.58 * side, -hh * 0.16);
-  ctx.quadraticCurveTo(w * 0.5 * side, -hh * 0.72, 0, -hh * 0.8);
-  ctx.quadraticCurveTo(-w * 0.5 * side, -hh * 0.8, -w * 0.56 * side, hh * 0.06);
+  ctx.moveTo(-w * 0.5 * side, hh * 0.26);
+  ctx.quadraticCurveTo(-w * 0.34 * side, -hh * 1.02, w * 0.12 * side, -hh * 1.1);
+  ctx.quadraticCurveTo(w * 0.46 * side, -hh * 1.04, w * 0.53 * side, -hh * 0.34);
+  ctx.quadraticCurveTo(w * 0.4 * side, -hh * 0.78, w * 0.1 * side, -hh * 0.86);
+  ctx.quadraticCurveTo(-w * 0.3 * side, -hh * 0.86, -w * 0.5 * side, hh * 0.26);
   ctx.closePath();
   ctx.fill();
 
-  // outer flick
+  // tiny outer flick
   ctx.beginPath();
-  ctx.moveTo(-w * 0.52 * side, -hh * 0.3);
-  ctx.quadraticCurveTo(-w * 0.75 * side, -hh * 0.72, -w * 0.84 * side, -hh * 0.62);
-  ctx.quadraticCurveTo(-w * 0.68 * side, -hh * 0.2, -w * 0.5 * side, -hh * 0.06);
+  ctx.moveTo(-w * 0.46 * side, -hh * 0.42);
+  ctx.quadraticCurveTo(-w * 0.7 * side, -hh * 0.9, -w * 0.82 * side, -hh * 0.78);
+  ctx.quadraticCurveTo(-w * 0.62 * side, -hh * 0.28, -w * 0.44 * side, -hh * 0.14);
   ctx.closePath();
   ctx.fill();
 
-  // lower lid: barely there, just enough to close the shape
-  ctx.strokeStyle = rgba(style.lash, 0.28);
-  ctx.lineWidth = 2.4;
-  moveTo(ctx, -w * 0.26 * side, hh * 0.95);
-  ctx.quadraticCurveTo(0, hh * 1.06, w * 0.3 * side, hh * 0.9);
+  // crease above the lash — the single biggest "human" cue
+  ctx.strokeStyle = rgba(shade(style.skin, -0.34), 0.5);
+  ctx.lineWidth = 2.6;
+  moveTo(ctx, -w * 0.3 * side, -hh * 1.34);
+  ctx.quadraticCurveTo(w * 0.1 * side, -hh * 1.6, w * 0.5 * side, -hh * 1.0);
+  ctx.stroke();
+
+  // lower lid line, thin and broken
+  ctx.strokeStyle = rgba(style.lash, 0.26);
+  ctx.lineWidth = 2.2;
+  moveTo(ctx, -w * 0.22 * side, hh * 0.98);
+  ctx.quadraticCurveTo(w * 0.04 * side, hh * 1.06, w * 0.34 * side, hh * 0.78);
   ctx.stroke();
 
   ctx.restore();
@@ -189,10 +202,12 @@ function drawBrow(ctx: Ctx, cx: number, cy: number, w: number, style: FaceStyle,
   ctx.rotate(angle * side);
   ctx.fillStyle = style.brow;
   ctx.beginPath();
-  const h = 11;
-  ctx.moveTo(-w * 0.5 * side, h * 0.5);
-  ctx.quadraticCurveTo(-w * 0.1 * side, -h * 1.15, w * 0.5 * side, -h * 0.15);
-  ctx.quadraticCurveTo(-w * 0.05 * side, -h * 0.15, -w * 0.5 * side, h * 0.9);
+  const h = 13;
+  // thick at the inner end, tapering out — the brows in the comic are heavy
+  ctx.moveTo(-w * 0.5 * side, h * 0.7);
+  ctx.quadraticCurveTo(-w * 0.12 * side, -h * 1.2, w * 0.44 * side, -h * 0.35);
+  ctx.quadraticCurveTo(w * 0.5 * side, -h * 0.1, w * 0.46 * side, h * 0.25);
+  ctx.quadraticCurveTo(-w * 0.06 * side, -h * 0.25, -w * 0.5 * side, h * 1.15);
   ctx.closePath();
   ctx.fill();
   ctx.restore();
@@ -273,35 +288,35 @@ export function paintFace({ emotion, blink, style }: FacePaintOptions): HTMLCanv
   const ctx = canvas.getContext('2d')!;
   ctx.clearRect(0, 0, SIZE, SIZE);
 
-  const eyeY = 250;
-  const eyeDX = 84;
-  const eyeW = 96;
-  const eyeH = 106;
+  const eyeY = 268;
+  const eyeDX = 90;
+  const eyeW = 82;
+  const eyeH = 74;
 
   const table: Record<Emotion, {
     open: number; browAngle: number; browLift: number; browLiftR?: number;
     mouth: MouthSpec; blush: number; tilt: number; crescent?: boolean; closed?: boolean;
   }> = {
     neutral: { open: 1, browAngle: 0.02, browLift: 0, mouth: { w: 34, h: 9, curve: 0.2, open: false }, blush: 0, tilt: 0 },
-    smile: { open: 0.9, browAngle: 0.05, browLift: -5, mouth: { w: 52, h: 15, curve: 0.75, open: false }, blush: 0.35, tilt: 0 },
-    laugh: { open: 0, browAngle: 0.12, browLift: -9, mouth: { w: 66, h: 30, curve: 0.9, open: true, teeth: true }, blush: 0.45, tilt: 0, crescent: true },
-    surprise: { open: 1.2, browAngle: 0.2, browLift: -24, mouth: { w: 26, h: 22, curve: 0.15, open: true }, blush: 0.15, tilt: 0 },
-    sad: { open: 0.88, browAngle: -0.34, browLift: -3, mouth: { w: 32, h: 10, curve: -0.6, open: false }, blush: 0.1, tilt: 0.03 },
-    shy: { open: 0.78, browAngle: -0.16, browLift: 2, mouth: { w: 30, h: 9, curve: 0.25, open: false }, blush: 0.9, tilt: -0.02 },
-    angry: { open: 0.82, browAngle: 0.42, browLift: 6, mouth: { w: 40, h: 16, curve: -0.25, open: false }, blush: 0.25, tilt: 0.02 },
-    smug: { open: 0.86, browAngle: 0.12, browLift: -6, browLiftR: 8, mouth: { w: 44, h: 13, curve: 0.45, open: false }, blush: 0.12, tilt: 0 },
-    soft: { open: 0.74, browAngle: -0.06, browLift: 3, mouth: { w: 38, h: 11, curve: 0.4, open: false }, blush: 0.5, tilt: 0 },
+    smile: { open: 0.92, browAngle: 0.05, browLift: -4, mouth: { w: 52, h: 15, curve: 0.75, open: false }, blush: 0.35, tilt: 0 },
+    laugh: { open: 0, browAngle: 0.12, browLift: -6, mouth: { w: 66, h: 30, curve: 0.9, open: true, teeth: true }, blush: 0.45, tilt: 0, crescent: true },
+    surprise: { open: 1.18, browAngle: 0.2, browLift: -18, mouth: { w: 26, h: 22, curve: 0.15, open: true }, blush: 0.12, tilt: 0 },
+    sad: { open: 0.9, browAngle: -0.34, browLift: -2, mouth: { w: 32, h: 10, curve: -0.6, open: false }, blush: 0.1, tilt: 0.03 },
+    shy: { open: 0.82, browAngle: -0.16, browLift: 2, mouth: { w: 30, h: 9, curve: 0.25, open: false }, blush: 0.9, tilt: -0.02 },
+    angry: { open: 0.84, browAngle: 0.42, browLift: 5, mouth: { w: 40, h: 16, curve: -0.25, open: false }, blush: 0.25, tilt: 0.02 },
+    smug: { open: 0.88, browAngle: 0.12, browLift: -5, browLiftR: 6, mouth: { w: 44, h: 13, curve: 0.45, open: false }, blush: 0.12, tilt: 0 },
+    soft: { open: 0.8, browAngle: -0.06, browLift: 2, mouth: { w: 38, h: 11, curve: 0.4, open: false }, blush: 0.5, tilt: 0 },
   };
   const spec = table[emotion] ?? table.neutral;
 
   // blush under everything so it reads as skin, not paint on top of the lashes
   if (spec.blush > 0) {
     for (const side of [-1, 1] as const) {
-      const g = ctx.createRadialGradient(256 + side * 168, 318, 4, 256 + side * 168, 318, 74);
+      const g = ctx.createRadialGradient(256 + side * 156, 330, 4, 256 + side * 156, 330, 66);
       g.addColorStop(0, rgba(style.blush, 0.55 * spec.blush));
       g.addColorStop(0.6, rgba(style.blush, 0.28 * spec.blush));
       g.addColorStop(1, rgba(style.blush, 0));
-      ellipse(ctx, 256 + side * 168, 318, 74, 34);
+      ellipse(ctx, 256 + side * 156, 330, 66, 30);
       ctx.fillStyle = g;
       ctx.fill();
       // little anime blush strokes
@@ -310,8 +325,8 @@ export function paintFace({ emotion, blink, style }: FacePaintOptions): HTMLCanv
         ctx.lineWidth = 3;
         for (let i = -1; i <= 1; i++) {
           ctx.beginPath();
-          ctx.moveTo(256 + side * 168 + i * 15 - 5, 322);
-          ctx.lineTo(256 + side * 168 + i * 15 + 5, 310);
+          ctx.moveTo(256 + side * 156 + i * 14 - 5, 334);
+          ctx.lineTo(256 + side * 156 + i * 14 + 5, 323);
           ctx.stroke();
         }
       }
@@ -319,12 +334,23 @@ export function paintFace({ emotion, blink, style }: FacePaintOptions): HTMLCanv
   }
 
   // nose: a tiny shadow tick
-  ctx.strokeStyle = rgba(shade(style.skin, -0.28), 0.45);
-  ctx.lineWidth = 4;
   ctx.lineCap = 'round';
+  // soft shadow down the far side of the bridge
+  // nostrils
+  ctx.strokeStyle = rgba(shade(style.skin, -0.42), 0.6);
+  ctx.lineWidth = 2.8;
+  for (const side of [-1, 1] as const) {
+    ctx.beginPath();
+    ctx.moveTo(256 + side * 6, 311);
+    ctx.quadraticCurveTo(256 + side * 10, 314, 256 + side * 5, 315);
+    ctx.stroke();
+  }
+  // shadow under the tip
+  ctx.strokeStyle = rgba(shade(style.skin, -0.2), 0.3);
+  ctx.lineWidth = 2.2;
   ctx.beginPath();
-  ctx.moveTo(258, 300);
-  ctx.quadraticCurveTo(252, 313, 260, 314);
+  ctx.moveTo(249, 317);
+  ctx.quadraticCurveTo(256, 320, 263, 317);
   ctx.stroke();
 
   for (const side of [-1, 1] as const) {
@@ -337,9 +363,9 @@ export function paintFace({ emotion, blink, style }: FacePaintOptions): HTMLCanv
     });
     drawBrow(
       ctx,
-      256 + side * (eyeDX + 4),
-      eyeY - 118,
-      eyeW * 0.72,
+      256 + side * (eyeDX + 2),
+      eyeY - 52,
+      eyeW * 0.7,
       style,
       spec.browAngle,
       side === 1 ? (spec.browLiftR ?? spec.browLift) : spec.browLift,
@@ -355,7 +381,7 @@ export function paintFace({ emotion, blink, style }: FacePaintOptions): HTMLCanv
     ctx.lineWidth = 6;
     for (const side of [-1, 1] as const) {
       ctx.beginPath();
-      ctx.ellipse(256 + side * eyeDX, eyeY - 4, 62, 56, 0, 0, Math.PI * 2);
+      ctx.ellipse(256 + side * eyeDX, eyeY - 2, 56, 46, 0, 0, Math.PI * 2);
       ctx.stroke();
       // glass tint
       ctx.fillStyle = 'rgba(180,220,255,.10)';
@@ -364,15 +390,49 @@ export function paintFace({ emotion, blink, style }: FacePaintOptions): HTMLCanv
       ctx.strokeStyle = 'rgba(255,255,255,.55)';
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(256 + side * eyeDX - 12, eyeY - 18, 34, Math.PI * 1.05, Math.PI * 1.45);
+      ctx.arc(256 + side * eyeDX - 10, eyeY - 14, 30, Math.PI * 1.05, Math.PI * 1.45);
       ctx.stroke();
       ctx.strokeStyle = '#22202b';
       ctx.lineWidth = 6;
     }
     ctx.beginPath();
-    ctx.moveTo(256 - 23, eyeY - 16);
-    ctx.quadraticCurveTo(256, eyeY - 26, 256 + 23, eyeY - 16);
+    ctx.moveTo(256 - 34, eyeY - 12);
+    ctx.quadraticCurveTo(256, eyeY - 22, 256 + 34, eyeY - 12);
     ctx.stroke();
+    // temples disappearing into the hair
+    for (const side of [-1, 1] as const) {
+      ctx.beginPath();
+      ctx.moveTo(256 + side * (eyeDX + 54), eyeY - 10);
+      ctx.lineTo(256 + side * (eyeDX + 62), eyeY - 22);
+      ctx.stroke();
+    }
+  }
+
+  // plaster on the cheek (Kai always has one)
+  if (style.bandaid) {
+    ctx.save();
+    ctx.translate(256 + 118, 322);
+    ctx.rotate(-0.35);
+    const bandW = 54;
+    const bandH = 20;
+    ctx.fillStyle = '#e6c9a6';
+    ctx.beginPath();
+    ctx.roundRect(-bandW / 2, -bandH / 2, bandW, bandH, 6);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(150,110,80,.55)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.35)';
+    ctx.beginPath();
+    ctx.roundRect(-bandW / 4 - 4, -bandH / 2 + 2, bandW / 2 + 8, bandH - 4, 4);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(120,85,60,.45)';
+    for (const dx of [-5, 5]) {
+      ctx.beginPath();
+      ctx.arc(dx, 0, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   // freckles (Chips is covered in them in the webtoon)
@@ -382,15 +442,15 @@ export function paintFace({ emotion, blink, style }: FacePaintOptions): HTMLCanv
     const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
     for (let i = 0; i < 26; i++) {
       const side = i % 2 === 0 ? -1 : 1;
-      const x = 256 + side * (96 + rnd() * 84);
-      const y = 286 + rnd() * 66;
+      const x = 256 + side * (86 + rnd() * 80);
+      const y = 292 + rnd() * 56;
       ctx.beginPath();
       ctx.arc(x, y, 1.4 + rnd() * 1.5, 0, Math.PI * 2);
       ctx.fill();
     }
     for (let i = 0; i < 8; i++) {
       ctx.beginPath();
-      ctx.arc(240 + rnd() * 32, 306 + rnd() * 12, 1.3 + rnd(), 0, Math.PI * 2);
+      ctx.arc(242 + rnd() * 28, 306 + rnd() * 14, 1.3 + rnd(), 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -427,7 +487,7 @@ export function paintMouth(style: FaceStyle, shape: MouthShape): HTMLCanvasEleme
   const ctx = canvas.getContext('2d')!;
   ctx.clearRect(0, 0, 192, 96);
   const spec = MOUTH_SPECS[shape] ?? MOUTH_SPECS.closed;
-  drawMouth(ctx, 96, 46, style, { ...spec, w: spec.w * 0.72, h: spec.h * 0.62, fang: style.fang && spec.open });
+  drawMouth(ctx, 96, 56, style, { ...spec, w: spec.w * 1.6, h: spec.h * 1.24, fang: style.fang && spec.open });
   return canvas;
 }
 

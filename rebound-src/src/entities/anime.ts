@@ -186,11 +186,23 @@ export function canvasTexture(w: number, h: number, draw: (ctx: CanvasRenderingC
   return tex;
 }
 
-export function teePrint(kind: 'hearts' | 'smiley' | 'plaid' | 'stripes', base: string): THREE.CanvasTexture {
+export function teePrint(kind: 'hearts' | 'smiley' | 'plaid' | 'stripes' | 'tummy', base: string): THREE.CanvasTexture {
   return canvasTexture(256, 256, (ctx) => {
     ctx.fillStyle = base;
     ctx.fillRect(0, 0, 256, 256);
-    if (kind === 'hearts') {
+    if (kind === 'tummy') {
+      const words = ['MY', 'TUMMY', 'HURTS'];
+      words.forEach((word, i) => {
+        ctx.save();
+        ctx.translate(128, 82 + i * 50);
+        ctx.rotate((i - 1) * 0.04);
+        ctx.font = 'bold 40px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#f2c94c';
+        ctx.fillText(word, 0, 0);
+        ctx.restore();
+      });
+    } else if (kind === 'hearts') {
       const words = ['MY', 'HEART', 'HURTS'];
       const colors = ['#ffd166', '#ff6b8a', '#7ad7f0'];
       words.forEach((word, i) => {
@@ -251,7 +263,7 @@ export function teePrint(kind: 'hearts' | 'smiley' | 'plaid' | 'stripes', base: 
 }
 
 /** Shirt print baked into the torso UVs (front of a lathe sits at u = 0.25). */
-export function shirtTexture(kind: 'hearts' | 'smiley', base: string): THREE.CanvasTexture {
+export function shirtTexture(kind: 'hearts' | 'smiley' | 'tummy', base: string): THREE.CanvasTexture {
   return canvasTexture(512, 512, (ctx) => {
     ctx.fillStyle = base;
     ctx.fillRect(0, 0, 512, 512);
@@ -265,7 +277,21 @@ export function shirtTexture(kind: 'hearts' | 'smiley', base: string): THREE.Can
     // LatheGeometry puts u = 0 at +Z (the chest), so the graphic is drawn twice:
     // once at x=0 and once at x=512, which makes it wrap seamlessly around the seam.
     for (const cx of [0, 512]) {
-    if (kind === 'hearts') {
+    if (kind === 'tummy') {
+      // Kai's tee from the cast art
+      const words = ['MY', 'TUMMY', 'HURTS'];
+      const colors = ['#f2c94c', '#f2c94c', '#f2c94c'];
+      words.forEach((word, i) => {
+        ctx.save();
+        ctx.translate(cx, 214 + i * 20);
+        ctx.rotate((i - 1) * 0.04);
+        ctx.font = 'bold 17px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = colors[i];
+        ctx.fillText(word, 0, 0);
+        ctx.restore();
+      });
+    } else if (kind === 'hearts') {
       const words = ['MY', 'HEART', 'HURTS'];
       const colors = ['#ffd166', '#ff6b8a', '#7ad7f0'];
       words.forEach((word, i) => {
@@ -311,4 +337,11 @@ export function shirtTexture(kind: 'hearts' | 'smiley', base: string): THREE.Can
     }
     }
   });
+}
+
+/** Linear blend of two hex colours (t = 0 → a, t = 1 → b). */
+export function mixHex(a: string, b: string, t: number): string {
+  const ca = new THREE.Color(a);
+  const cb = new THREE.Color(b);
+  return `#${ca.lerp(cb, t).getHexString()}`;
 }

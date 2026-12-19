@@ -278,7 +278,7 @@ for (const id of ['noah', 'van'] as const) {
   }, [0, 1.1, 1.6], [0, 1.1, 0], 30);
 }
 
-for (const id of ['kai', 'mimi', 'dawn'] as const) {
+for (const id of ['kai', 'mimi', 'dawn', 'chips', 'van', 'noah'] as const) {
   shoot(`face-${id}`, (scene) => {
     const char = new Character({ ...CHAR_LOOKS[id] });
     char.group.position.set(0, 0, 0);

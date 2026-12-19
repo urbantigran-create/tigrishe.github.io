@@ -9,7 +9,7 @@
  * elbow joints) so the walk/run cycle actually bends limbs.
  */
 import * as THREE from 'three';
-import { addOutline, canvasTexture, flat, ribbon, shirtTexture, teePrint, toon } from './anime';
+import { addOutline, canvasTexture, flat, mixHex, ribbon, shirtTexture, teePrint, toon } from './anime';
 import { FaceAtlas, type Emotion, type MouthShape } from './animeFace';
 import type { FaceStyle } from './animeFace';
 
@@ -47,12 +47,16 @@ export interface CharacterOptions {
   cap?: string;
   capBrim?: string;
   goggles?: boolean;
+  bandaid?: boolean;
+  lash?: string;
+  mouth?: string;
+  blush?: string;
   bow?: string;
   headphones?: 'head' | 'neck';
   fannyPack?: string;
   bag?: string;
   drink?: string;
-  print?: 'hearts' | 'smiley' | 'plaid' | 'stripes';
+  print?: 'hearts' | 'smiley' | 'plaid' | 'stripes' | 'tummy';
   plaid?: boolean;
   collar?: string;
   ribbon?: string;
@@ -141,12 +145,13 @@ export class Character {
       brow: options.hairShade ?? options.hair,
       eye,
       eyeDark,
-      lash: '#231a2b',
-      mouth: '#a34a63',
-      blush: '#ff8fa8',
+      lash: options.lash ?? mixHex(options.hairShade ?? options.hair, '#1a1420', 0.55),
+      mouth: options.mouth ?? '#a34a63',
+      blush: options.blush ?? '#ff8fa8',
       fang: false,
       freckles: options.freckles,
       glasses: options.glasses,
+      bandaid: options.bandaid,
     };
     this.face = new FaceAtlas(options.hair + eye, style);
 
@@ -182,7 +187,7 @@ export class Character {
       root.add(thigh);
 
       shin.position.y = -0.42;
-      const knee = new THREE.Mesh(new THREE.SphereGeometry(0.072, 14, 12), legM);
+      const knee = new THREE.Mesh(new THREE.SphereGeometry(0.067, 14, 12), legM);
       knee.scale.set(1, 0.95, 1);
       shin.add(knee);
       const calf = new THREE.Mesh(new THREE.CapsuleGeometry(0.064, 0.26, 5, 14), legM);
@@ -261,7 +266,7 @@ export class Character {
       new THREE.Vector2(0.001, 0.05),
     ];
     const pelvis = new THREE.Mesh(new THREE.LatheGeometry(pelvicPts, 18), o.bareLegs ? skinM : bottomM);
-    pelvis.scale.set(1, 1, 0.72);
+    pelvis.scale.set(1, 1, 0.8);
     pelvis.castShadow = true;
     addOutline(pelvis, 0.028);
     this.hips.add(pelvis);
@@ -330,14 +335,14 @@ export class Character {
       new THREE.Vector2(0.112, 0.15),
       new THREE.Vector2(0.122, 0.24),
       new THREE.Vector2(0.138, 0.30),
-      new THREE.Vector2(0.145, 0.35),
+      new THREE.Vector2(0.139, 0.35),
       new THREE.Vector2(0.135, 0.395),
-      new THREE.Vector2(0.09, 0.415),
+      new THREE.Vector2(0.062, 0.415),
       new THREE.Vector2(0.001, 0.42),
     ];
     const torsoGeo = new THREE.LatheGeometry(torsoPts, 22);
-    const torsoScale = new THREE.Vector3(1, 1, 0.66);
-    const torsoMaterial = o.print === 'hearts' || o.print === 'smiley'
+    const torsoScale = new THREE.Vector3(1, 1, 0.78);
+    const torsoMaterial = o.print === 'hearts' || o.print === 'smiley' || o.print === 'tummy'
       ? toon('#ffffff', { map: shirtTexture(o.print, o.top) })
       : topM;
     const torso = new THREE.Mesh(torsoGeo, torsoMaterial);
@@ -352,8 +357,8 @@ export class Character {
     this.chest.position.y = 0.22;
 
     const neckM = skinM;
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.053, 0.115, 12), neckM);
-    neck.position.y = 0.428;
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.058, 0.105, 14), neckM);
+    neck.position.y = 0.432;
     this.spine.add(neck);
 
     // collarbone / neckline skin patch
@@ -408,15 +413,22 @@ export class Character {
         new THREE.Vector2(0.148, 0.368),
         new THREE.Vector2(0.1, 0.39),
       ];
-      const shell = new THREE.Mesh(new THREE.LatheGeometry(shellPts, 20), toon(o.accent === o.top ? o.top : o.accent, { doubleSide: true }));
-      shell.scale.set(1.03, 1.0, 0.7);
+      const jacketM = toon(o.accent === o.top ? o.top : o.accent, { doubleSide: true });
+      // open front: the lathe only wraps the back and the sides
+      const shell = new THREE.Mesh(new THREE.LatheGeometry(shellPts, 22, 0.62, Math.PI * 2 - 1.24), jacketM);
+      shell.scale.set(1.04, 1.0, 0.86);
       shell.position.y = 0.005;
       addOutline(shell, 0.028);
       this.spine.add(shell);
-      // open front: a narrow shirt strip reads as the jacket being unzipped
-      const inner = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.34, 0.018), toon(o.top));
-      inner.position.set(0, 0.21, 0.094);
-      this.spine.add(inner);
+      // lapels along the opening
+      for (const side of [-1, 1] as const) {
+        const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.36, 0.016), jacketM);
+        lapel.position.set(side * 0.062, 0.208, 0.088);
+        lapel.rotation.y = -side * 0.28;
+        lapel.rotation.z = side * 0.04;
+        addOutline(lapel, 0.02);
+        this.spine.add(lapel);
+      }
     }
 
     if (o.plaid) {
@@ -439,13 +451,16 @@ export class Character {
     const topM = toon(o.top);
     const skinM = toon(o.skin);
     const sleeveLong = o.sleeve !== 'short';
-    const armM = sleeveLong ? topM : skinM;
+    const outerM = o.outfit === 'jacket' || o.outfit === 'cardigan'
+      ? toon(o.accent === o.top ? o.top : o.accent)
+      : topM;
+    const armM = sleeveLong ? outerM : skinM;
 
     for (const [root, fore, side] of [[this.armL, this.foreL, -1], [this.armR, this.foreR, 1]] as const) {
       root.position.set(0.128 * side, 0.362, 0);
       root.rotation.z = -this.baseArmRot * side;
 
-      const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 12), topM);
+      const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 12), outerM);
       shoulder.scale.set(1, 0.82, 0.92);
       shoulder.position.set(-0.006 * side, 0.006, 0);
       root.add(shoulder);
@@ -456,8 +471,8 @@ export class Character {
       root.add(upper);
 
       if (!sleeveLong) {
-        const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.056, 0.12, 12), topM);
-        sleeve.position.y = -0.055;
+        const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.058, 0.15, 12), outerM);
+        sleeve.position.y = -0.048;
         addOutline(sleeve, 0.026);
         root.add(sleeve);
       }
@@ -508,8 +523,8 @@ export class Character {
   }
 
   private buildHead() {
-    this.head.position.y = 0.47;
-    this.headBaseY = 0.47;
+    this.head.position.y = 0.456;
+    this.headBaseY = 0.456;
     this.spine.add(this.head);
 
     const skullGroup = new THREE.Group();
@@ -773,7 +788,8 @@ export class Character {
       const button = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), toon(o.capBrim ?? o.cap));
       button.position.y = HEAD_R * 0.56;
       g.add(crown, brim, button);
-      g.position.y = 0.03;
+      g.position.set(0, 0.062, -0.012);
+      g.rotation.x = -0.06;
       this.skullGroup.add(g);
     }
 
@@ -838,13 +854,28 @@ export class Character {
         addOutline(cup, 0.02);
         g.add(cup, pad);
       }
-      g.position.y = o.headphones === 'neck' ? -0.235 : 0.02;
       if (o.headphones === 'neck') {
-        g.rotation.x = 0.5;
-        g.scale.setScalar(1.02);
-        this.spine.add(g);
-        g.position.set(0, 0.36, 0.02);
+        // resting on the collarbones: a tilted ring with the cups hanging in front
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.014, 8, 24), m);
+        ring.rotation.x = Math.PI / 2 - 0.5;
+        ring.position.set(0, 0.378, 0.006);
+        ring.scale.set(1.05, 1.0, 1.0);
+        addOutline(ring, 0.016);
+        this.spine.add(ring);
+        for (const side of [-1, 1] as const) {
+          const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.024, 14), m);
+          cup.rotation.z = Math.PI / 2;
+          cup.rotation.x = -0.35;
+          cup.position.set(side * 0.079, 0.352, 0.03);
+          addOutline(cup, 0.016);
+          const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.026, 12), toon(o.accent));
+          pad.rotation.z = Math.PI / 2;
+          pad.rotation.x = -0.35;
+          pad.position.set(side * 0.079, 0.352, 0.038);
+          this.spine.add(cup, pad);
+        }
       } else {
+        g.position.y = 0.02;
         this.skullGroup.add(g);
       }
     }
