@@ -93,7 +93,7 @@
 БЛОК «ОБХОДНОЙ ПУТЬ»
 Локальный скрипт на машине пользователя: cd rebound-src; npm i -D playwright;
 npx playwright install chromium; npm run build; npx vite preview --port 5180;
-npm run capture -- --url http://localhost:5180/rebound/
+npm run capture -- --url http://localhost:5180/
 Скрипт (scripts/capture.mjs) проходит меню, двор, город, кафе, дом персонажа, крышу, диалог и тест
 драга камеры, складывает скриншоты и console.log в папку captures/. Папку коммитят — агент читает
 скриншоты. Оформи это как две колонки: слева шаги, справа макет списка файлов captures/.

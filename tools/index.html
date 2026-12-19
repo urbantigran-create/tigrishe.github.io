@@ -217,7 +217,8 @@ python -c "import bpy; print(bpy.app.version_string)"</code></pre>
         <pre><code>cd rebound-src
 npm i -D playwright
 npx playwright install chromium
-npm run capture -- --url http://localhost:5180/rebound/</code></pre>
+npm run capture -- --url http://localhost:5180/</code></pre>
+      <p class="note">Адрес — корень сервера, без <code>/rebound/</code>: <code>vite preview</code> отдаёт собранную игру по <code>/</code>. Если открыть <code>/rebound/</code>, сервер вернёт <code>index.html</code> вместо бандла, и страница останется пустой.</p>
         <p class="muted">Скрипт: <code>rebound-src/scripts/capture.mjs</code>. Умеет: главное меню, двор, город, кафе, дом Чипса, крышу, диалог, драг камеры на 90°. Ошибки JS складывает в <code>captures/console.log</code>.</p>
       </div>
       <div class="shot">

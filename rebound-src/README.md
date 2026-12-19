@@ -298,3 +298,29 @@ npm run assets:audit
 Скрипт обходит папки и сообщает: формат не тот (`.fbx` вместо `.glb`), вес выше лимита
 (текстура 8 МБ, модель 12 МБ, шрифт 800 КБ), у шрифта нет лицензии, картинка не степень двойки,
 модель тяжелее разумного. Код возврата 1, если есть что поправить, — можно вешать в CI.
+
+## Локальный захват экранов (`npm run capture`)
+
+```bash
+cd rebound-src
+npm i -D playwright
+npx playwright install chromium
+npm run build
+npx vite preview --port 5180 &
+npm run capture -- --url http://localhost:5180/
+```
+
+Важно про адрес: `vite preview` раздаёт `outDir` (`../rebound`) **в корне**, поэтому игра живёт на
+`http://localhost:5180/`, а не на `/rebound/`. При запросе `/rebound/` сервер отвечает `index.html`
+на любой файл (SPA-fallback), бандл приходит с `content-type: text/html`, и страница остаётся пустой.
+
+Скрипт теперь проверяет это сам, до запуска браузера:
+
+| Ситуация | Что скажет |
+|---|---|
+| сервер не поднят | «не открывается … сервер не запущен? npx vite preview --port 5180» |
+| открыт `/rebound/` | «бандл пришёл как text/html … убери /rebound/ из --url» |
+| нет браузера | «Chromium для Playwright не установлен … npx playwright install chromium» (код 2) |
+
+Скриншоты и `console.log` складываются в `captures/`. Папку коммитят — по ней видно, что происходит
+на экране, без пересказа.

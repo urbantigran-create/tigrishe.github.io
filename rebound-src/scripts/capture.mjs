@@ -4,7 +4,12 @@
  *   cd rebound-src
  *   npm i -D playwright && npx playwright install chromium
  *   npm run build && npx vite preview --port 5180 &
- *   npm run capture -- --url http://localhost:5180/rebound/
+ *   npm run capture -- --url http://localhost:5180/
+ *
+ * Note on the URL: `vite preview` serves the built game at the server ROOT,
+ * because outDir is `../rebound`. Asking for /rebound/ makes the dev server
+ * answer with index.html (SPA fallback) for every file, so the bundle arrives
+ * as text/html and the page stays empty. The script checks this for you.
  *
  * Walks the real game in a real Chromium: main menu, courtyard, city, the
  * café, Chips' living room, the rooftop, a dialogue, and a camera orbit test.
@@ -20,19 +25,76 @@ const arg = (name, def) => {
   return i >= 0 && argv[i + 1] ? argv[i + 1] : def;
 };
 
-const url = arg('url', 'http://localhost:5180/rebound/');
+const url = arg('url', 'http://localhost:5180/');
 const outDir = arg('out', 'captures');
 const width = Number(arg('width', '1280'));
 const height = Number(arg('height', '720'));
+
+if (argv.includes('--help') || argv.includes('-h')) {
+  console.log(`usage: npm run capture -- [--url http://localhost:5180/] [--out captures]
+                            [--width 1280] [--height 720]
+
+Снимает экраны из собранной игры в настоящем Chromium и складывает их в --out.`);
+  process.exit(0);
+}
 
 mkdirSync(outDir, { recursive: true });
 
 const logs = [];
 const say = (m) => console.log(`  ${m}`);
+const fail = (message, hint, code = 1) => {
+  console.error(`\n  ${message}`);
+  if (hint) console.error(`  ${hint}`);
+  console.error('');
+  process.exit(code);
+};
 
-const browser = await chromium.launch({
-  args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox'],
-});
+/**
+ * Cheap sanity check before paying for a browser: is the page really there, and
+ * does the bundle come back as JavaScript? The second part catches the classic
+ * "opened /rebound/ on a preview server rooted at /" mistake.
+ */
+async function preflight(target) {
+  let res;
+  try {
+    res = await fetch(target);
+  } catch (error) {
+    fail(`не открывается ${target} — ${error.message}`,
+      'сервер не запущен? npx vite preview --port 5180');
+  }
+  if (!res.ok) fail(`${target} отвечает ${res.status}`, 'проверь адрес и порт');
+  const html = await res.text();
+  if (!/<div id="app"|<canvas|Rebound of the Heart/i.test(html)) {
+    fail(`${target} открылся, но это не страница игры`,
+      'ожидается index.html из сборки: npm run build');
+  }
+  const script = /<script[^>]+src="([^"]+)"/.exec(html);
+  if (!script) return target;
+  const src = new URL(script[1], target).href;
+  const js = await fetch(src);
+  const type = js.headers.get('content-type') || '';
+  if (!/javascript|ecmascript/i.test(type)) {
+    fail(`бандл ${src} пришёл как ${type || 'неизвестный тип'}, а не JavaScript`,
+      'vite preview отдаёт сборку в корне. Убери /rebound/ из --url: http://localhost:5180/');
+  }
+  say(`preflight ok: ${target} → ${src} (${type.split(';')[0]})`);
+  return target;
+}
+
+await preflight(url);
+
+let browser;
+try {
+  browser = await chromium.launch({
+    args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox'],
+  });
+} catch (error) {
+  if (/executable doesn't exist|please run the following command|install/i.test(error.message)) {
+    fail('Chromium для Playwright не установлен',
+      'npx playwright install chromium   (около 130 МБ, один раз)', 2);
+  }
+  throw error;
+}
 const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
 
 page.on('console', (m) => {
