@@ -119,7 +119,7 @@ npx playwright install --with-deps chromium</code></pre>
       <p>Проверка одной командой (я запускаю её сам):</p>
       <pre><code>cd rebound-src &amp;&amp; npx playwright --version \
   &amp;&amp; node -e "require('playwright').chromium.launch().then(b=>b.close()).then(()=>console.log('BROWSER OK'))"</code></pre>
-      <p class="warn">Я уже пробовал обойтись без платформы: скачал headless-Chromium из npm (<code>@sparticuz/chromium</code>). Бинарник запускается и падает на <code>libnspr4.so</code> — системных библиотек нет, и из npm/pypi их не достать.</p>
+      <p class="warn">Проверено: без платформы не выйдет, но причина не та, что кажется. Headless-Chromium из npm (<code>@sparticuz/chromium</code>) приносит с собой и NSS-библиотеки, и SwiftShader — бинарник грузится и стартует. Дальше он падает: дочерние процессы (zygote, renderer, network) не выживают в песочнице, а <code>--single-process</code> упирается в CHECK-трейп. Значит, нужен образ с браузером на уровне платформы, а не набор пакетов.</p>
       <div class="row"><button class="btn small" data-copy="apt">Скопировать apt-пакет</button></div>
     </article>
 

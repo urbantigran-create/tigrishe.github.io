@@ -228,3 +228,27 @@ npm run models:one -- --char kai --render preview/blender --views 0,35,90
 Следующий шаг — череп из горизонтальных сечений (ring-loft) с настоящим профилем и ретопологией,
 а не деформация шара. Тогда же появится скуловая дуга, височная ямка и нормальная переносица.
 Промежуточные кадры: `preview/blender/head-<char>-000.png` (фас) и `-035.png` (три четверти).
+
+
+## Браузер: что выяснилось на второй попытке
+
+`npx playwright install --with-deps chromium` в этом образе не проходит: `apt-get` не видит ни одного
+пакета (`E: Unable to locate package libnspr4`), а сам Playwright не может скачать браузер —
+`cdn.playwright.dev`, `storage.googleapis.com` и `playwright.azureedge.net` недоступны.
+
+Обходной путь через npm почти сработал: `@sparticuz/chromium` (211 МБ, brotli) приносит с собой
+не только бинарник, но и `lib/libnss3.so`, `libnspr4.so`, `libnssutil3.so`, `freebl`, `softokn`,
+а ещё `libEGL.so`, `libGLESv2.so`, `libvulkan.so.1` и `vk_swiftshader_icd.json`.
+
+```bash
+node -e "const z=require('zlib'),f=require('fs');/* распаковать bin/chromium.br и bin/al2023.tar.br */"
+LD_LIBRARY_PATH=. /tmp/chromium --headless=new --no-sandbox --dump-dom "data:text/html,<h1>hi</h1>"
+```
+
+Что происходит: недостающих библиотек нет, бинарник стартует и печатает версию. Дальше —
+`Zygote could not fork: process_type renderer`, `Network service crashed`, а с `--single-process`
+процесс падает по `SIGTRAP` (133). GPU/EGL тоже не поднимается: `Vulkan error (-3)` у SwiftShader.
+
+Вывод: упирается не в зависимости, а в модель процессов — песочница не даёт Chromium порождать
+zygote/renderer/network-сервисы. Лечится только образом платформы (готовый Playwright-образ) либо
+локальным прогоном `npm run capture`.
