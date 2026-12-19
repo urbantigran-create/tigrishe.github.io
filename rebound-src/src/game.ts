@@ -18,6 +18,7 @@ import { runChapter, type ChapterHost, type Area, type NpcConfig } from './story
 import { CHAPTERS, NOTES, ACHIEVEMENTS, PEOPLE } from './story/types';
 import * as T from './world/textures';
 import { createRenderer } from './core/renderer';
+import { BUILD } from './core/build';
 
 interface Npc {
   id: string;
@@ -76,9 +77,10 @@ export class Game {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pr));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    // No filmic tone mapping: the reference art is flat and saturated, and ACES
-    // desaturates exactly the cel colours the characters are made of.
-    this.renderer.toneMapping = THREE.NoToneMapping;
+    // Filmic tone mapping keeps cel colours from clipping to pure white under
+    // the strong key light (that was the "models look washed out" bug).
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.04;
     this.renderer.shadowMap.enabled = this.save.settings.quality !== 'low';
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     T.setMaxAnisotropy(this.renderer.capabilities.getMaxAnisotropy());
@@ -233,6 +235,7 @@ export class Game {
     if (autostart !== null) {
       window.setTimeout(() => void this.startChapter(Number(autostart) || 0, true), 400);
     }
+    this.showBuildChip();
     setProgress(1, 'OK');
     await new Promise((r) => window.setTimeout(r, 320));
     const boot = document.getElementById('boot');
@@ -242,6 +245,17 @@ export class Game {
     }
     this.clock.start();
     this.loop();
+  }
+
+  private showBuildChip() {
+    if (document.getElementById('build-chip')) return;
+    const chip = document.createElement('div');
+    chip.id = 'build-chip';
+    chip.textContent = BUILD;
+    chip.style.cssText = 'position:fixed;right:10px;bottom:8px;z-index:9999;font:600 10px/1 ui-monospace,monospace;' +
+      'color:rgba(255,255,255,.55);background:rgba(8,12,20,.45);padding:5px 8px;border-radius:8px;' +
+      'pointer-events:none;letter-spacing:.04em';
+    document.body.appendChild(chip);
   }
 
   private nextFrame() {
@@ -335,6 +349,26 @@ export class Game {
     this.ui.onScreenAction = (action, value) => this.onScreenAction(action, value);
     this.ui.getMenuData = () => this.menuData();
     this.ui.onShoot = () => this.input.setShootHeld(true);
+
+    // Mouse QoL: a tap on the scene (no drag) shoots in photo mode and interacts otherwise.
+    const surface = this.renderer.domElement as HTMLElement;
+    let downX = 0;
+    let downY = 0;
+    let downAt = 0;
+    surface.addEventListener('pointerdown', (e) => {
+      downX = (e as PointerEvent).clientX ?? 0;
+      downY = (e as PointerEvent).clientY ?? 0;
+      downAt = performance.now();
+    });
+    surface.addEventListener('pointerup', (e) => {
+      if ((e as PointerEvent).button !== undefined && (e as PointerEvent).button !== 0) return;
+      const moved = Math.hypot(((e as PointerEvent).clientX ?? 0) - downX, ((e as PointerEvent).clientY ?? 0) - downY);
+      if (moved > 8 || performance.now() - downAt > 420) return;
+      if (this.mode !== 'play' || this.paused) return;
+      if (this.photo.active) { this.photo.capture(); return; }
+      if (this.dialogue.active) { this.ui.onDialogClick?.(); return; }
+      if (this.interactCooldown <= 0) this.interactTarget?.();
+    });
 
     // touch shoot button in ball mode: reuse interact button with hold support
     const btn = document.getElementById('ui');
@@ -685,7 +719,28 @@ export class Game {
   }
 
   // ═══ dialogue hooks ═══════════════════════════════════
+  /** Guarantees the speaking character stands next to the player. */
+  private ensurePartner(who: string) {
+    if (who === 'kai' || who === 'narr') return;
+    const npc = this.npcs.get(who);
+    if (!npc) return;
+    const p = this.player.pos;
+    const g = npc.char.group;
+    const d = Math.hypot(g.position.x - p.x, g.position.z - p.z);
+    const dy = Math.abs(g.position.y - p.y);
+    if (g.visible && d < 6 && dy < 2) {
+      npc.char.faceTowards(p, 1, 40);
+      return;
+    }
+    const yaw = this.player.yaw;
+    g.position.set(p.x + Math.sin(yaw) * 2.1, p.y, p.z + Math.cos(yaw) * 2.1);
+    g.visible = true;
+    npc.home.copy(g.position);
+    npc.char.faceTowards(p, 1, 40);
+  }
+
   private onLineStart(who: string, emo: string | undefined, _text: string) {
+    this.ensurePartner(who);
     const npc = this.npcs.get(who);
     if (npc && npc.char.group.visible) {
       if (emo) npc.char.setEmotion(emo as never);
@@ -1086,8 +1141,14 @@ export class Game {
   private loop = () => {
     requestAnimationFrame(this.loop);
     const dt = Math.min(0.05, this.clock.getDelta());
-    this.tick(dt);
-    this.renderer.render(this.scene, this.rig.camera);
+    try {
+      this.tick(dt);
+      this.renderer.render(this.scene, this.rig.camera);
+    } catch (err) {
+      const report = (window as unknown as { __showGameError?: (e: unknown) => void }).__showGameError;
+      if (report) report(err);
+      else console.error(err);
+    }
   };
 
   private tick(dt: number) {
@@ -1124,14 +1185,15 @@ export class Game {
     if (this.input.consume('photo')) this.togglePhoto();
 
     this.rig.applyLook(look);
+    if (this.input.dragging) document.body.classList.add('looking');
+    else document.body.classList.remove('looking');
 
     const zoom = this.input.consumeZoom();
     if (zoom !== 0) {
       if (this.photo.active) this.rig.zoom(Math.min(4, Math.max(1, this.rig.photoZoom - zoom * 0.3)));
       else this.rig.setTargetDistance(Math.min(7.2, Math.max(2.5, this.rig.targetDist + zoom * 0.5)));
     }
-    this.input.pointerLockAllowed = !this.paused && !this.dialogue.active && !this.basket.active;
-    if (!this.input.pointerLockAllowed) this.input.releasePointer();
+    this.input.pointerLockAllowed = false;
     this.rig.minY = this.player.pos.y + 0.55;
 
     if (this.photo.active) {

@@ -147,9 +147,9 @@ export class World {
   }
 
   private buildLights() {
-    this.hemi = new THREE.HemisphereLight(0xd6ecff, 0x7d8f74, 1.22);
+    this.hemi = new THREE.HemisphereLight(0xcfe6ff, 0x7d8f74, 1.02);
     this.root.add(this.hemi);
-    this.sun = new THREE.DirectionalLight(0xfff2da, 1.72);
+    this.sun = new THREE.DirectionalLight(0xfff0d6, 2.05);
     this.sun.position.set(-28, 46, 34);
     this.sun.castShadow = this.quality !== 'low';
     const size = this.quality === 'ultra' ? 2048 : 1024;

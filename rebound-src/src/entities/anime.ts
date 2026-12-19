@@ -247,7 +247,9 @@ export function shirtTexture(kind: 'hearts' | 'smiley', base: string): THREE.Can
     g.addColorStop(1, 'rgba(255,255,255,.08)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 512, 512);
-    const cx = 128;
+    // LatheGeometry puts u = 0 at +Z (the chest), so the graphic is drawn twice:
+    // once at x=0 and once at x=512, which makes it wrap seamlessly around the seam.
+    for (const cx of [0, 512]) {
     if (kind === 'hearts') {
       const words = ['MY', 'HEART', 'HURTS'];
       const colors = ['#ffd166', '#ff6b8a', '#7ad7f0'];
@@ -291,6 +293,7 @@ export function shirtTexture(kind: 'hearts' | 'smiley', base: string): THREE.Can
       ctx.beginPath();
       ctx.arc(cx, 250, 36, Math.PI * 1.1, Math.PI * 1.9);
       ctx.stroke();
+    }
     }
   });
 }

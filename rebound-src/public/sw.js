@@ -1,9 +1,8 @@
-// Rebound of the Heart — service worker
-// Strategy: hashed build assets are cache-first (immutable), everything else is
-// network-first so a new build is picked up without the player having to clear
-// the cache manually.
-const CACHE = 'rebound-v2';
-const SHELL = ['./', './index.html', './manifest.webmanifest'];
+// Rebound of the Heart — service worker (v3)
+// HTML/JS/CSS: network-first so a new build lands immediately; hashed assets and
+// media: cache-first. The player never gets stuck on an old build again.
+const CACHE = 'rebound-v3';
+const SHELL = ['./', './manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -19,7 +18,8 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-const isImmutable = (url) => /\/assets\//.test(url.pathname) || /\.(mp3|png|jpg|jpeg|webp|woff2?)$/i.test(url.pathname);
+const isImmutable = (url) =>
+  /\/assets\//.test(url.pathname) || /\.(mp3|png|jpg|jpeg|webp|woff2?|ogg)$/i.test(url.pathname);
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
@@ -35,13 +35,13 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE).then((cache) => cache.put(req, copy)).catch(() => undefined);
         }
         return res;
-      })),
+      }).catch(() => res)),
     );
     return;
   }
 
   event.respondWith(
-    fetch(req)
+    fetch(req, { cache: 'no-store' })
       .then((res) => {
         if (res && res.status === 200) {
           const copy = res.clone();

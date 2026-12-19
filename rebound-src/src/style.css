@@ -333,3 +333,8 @@ input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 16p
   .dlg-text { font-size: 14px; min-height: 2.4em; }
   .menu-list .btn { padding: 10px 14px; font-size: 13.5px; }
 }
+
+
+/* while the player drags the world to look around */
+body.looking, body.looking canvas { cursor: grabbing; }
+#crash-panel pre { max-height: 26vh; overflow: auto; }

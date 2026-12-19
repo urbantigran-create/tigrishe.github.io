@@ -261,6 +261,14 @@ shoot('cast', (scene) => {
   });
 }, [0, 1.02, 5.4], [0, 0.98, 0], 34);
 
+shoot('kai-3q', (scene) => {
+  const char = new Character({ ...CHAR_LOOKS.kai });
+  char.group.rotation.y = 0.9;
+  char.setEmotion('smile');
+  char.update(0.016, false, 0);
+  scene.add(char.group);
+}, [1.9, 1.3, 2.6], [0, 0.95, 0], 32);
+
 for (const id of ['noah', 'van'] as const) {
   shoot(`torso-${id}`, (scene) => {
     const char = new Character({ ...CHAR_LOOKS[id] });

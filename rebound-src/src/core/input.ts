@@ -24,6 +24,8 @@ export class Input {
   /** True while the game is in free play, so a click can capture the mouse. */
   pointerLockAllowed = false;
   private zoomDelta = 0;
+  /** True while a mouse/touch drag is turning the camera (used to hide the cursor). */
+  dragging = false;
 
   constructor(private readonly canvas: HTMLElement) {
     this.isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
@@ -65,12 +67,7 @@ export class Input {
     el.addEventListener('pointerdown', (e) => {
       if (!this.enabled) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
-      // Mouse look: capture the cursor on the first click of free play.
-      if (e.pointerType === 'mouse' && this.pointerLockAllowed && !this.locked) {
-        const ask = (el as HTMLCanvasElement).requestPointerLock;
-        try { (ask as unknown as (o?: object) => Promise<void>)?.call(el, { unadjustedMovement: false }); } catch { /* fall back to drag-look */ }
-      }
-      if (this.locked && e.pointerType === 'mouse') this.pressed.add('shoot');
+      if (e.pointerType === 'mouse') this.dragging = true;
       this.pointerLook.set(e.pointerId, { x: e.clientX, y: e.clientY });
     });
     window.addEventListener('pointermove', (e) => {
@@ -87,7 +84,7 @@ export class Input {
       const dx = e.clientX - prev.x;
       const dy = e.clientY - prev.y;
       prev.x = e.clientX; prev.y = e.clientY;
-      const k = (e.pointerType === 'touch' ? 0.0055 : 0.0048) * this.sensitivity;
+      const k = (e.pointerType === 'touch' ? 0.0055 : 0.0056) * this.sensitivity;
       this.look.x -= dx * k;
       this.look.y += (this.invertY ? dy : -dy) * k;
     });
@@ -96,6 +93,7 @@ export class Input {
       this.zoomDelta += Math.sign(e.deltaY);
     }, { passive: true });
     const endPointer = (e: PointerEvent) => {
+      this.dragging = false;
       this.pointerLook.delete(e.pointerId);
       if (this.stickPointer === e.pointerId) this.releaseStick();
     };

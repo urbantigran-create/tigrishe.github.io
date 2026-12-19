@@ -59,7 +59,7 @@ export interface CharacterOptions {
   boots?: boolean;
 }
 
-const HEAD_R = 0.128;
+const HEAD_R = 0.134;
 
 /** Shared skull deformation: tapers the jaw into a soft anime chin. */
 function taperHead(geo: THREE.BufferGeometry, amount = 3.2, start = 0.034) {
@@ -160,18 +160,23 @@ export class Character {
 
     for (const [root, shin, side] of [[this.legL, this.shinL, -1], [this.legR, this.shinR, 1]] as const) {
       root.position.set(0.082 * side, 0.88, 0);
-      const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.083, 0.28, 4, 14), legM);
-      thigh.position.y = -0.21;
+      // hip cap: closes the seam with the pelvis when the leg swings
+      const hip = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 12), legM);
+      hip.scale.set(1, 0.92, 1);
+      root.add(hip);
+      const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.083, 0.31, 5, 16), legM);
+      thigh.position.y = -0.215;
+      thigh.scale.set(1, 1, 0.98);
       thigh.castShadow = true;
       addOutline(thigh, 0.028);
       root.add(thigh);
 
       shin.position.y = -0.42;
-      const knee = new THREE.Mesh(new THREE.SphereGeometry(0.078, 14, 12), legM);
-      knee.scale.set(1, 0.92, 1);
+      const knee = new THREE.Mesh(new THREE.SphereGeometry(0.072, 14, 12), legM);
+      knee.scale.set(1, 0.95, 1);
       shin.add(knee);
-      const calf = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.25, 4, 12), legM);
-      calf.position.y = -0.18;
+      const calf = new THREE.Mesh(new THREE.CapsuleGeometry(0.064, 0.26, 5, 14), legM);
+      calf.position.y = -0.185;
       calf.castShadow = true;
       addOutline(calf, 0.026);
       shin.add(calf);
@@ -190,17 +195,30 @@ export class Character {
 
       const foot = new THREE.Group();
       foot.position.set(0, -0.36, 0.012);
-      const shoeBody = new THREE.Mesh(new THREE.BoxGeometry(0.108, 0.072, 0.2), shoeM);
-      shoeBody.position.set(0, -0.032, 0.03);
+      const shoeBody = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.076, 0.19), shoeM);
+      shoeBody.position.set(0, -0.03, 0.028);
       shoeBody.castShadow = true;
       addOutline(shoeBody, 0.026);
-      const toe = new THREE.Mesh(new THREE.SphereGeometry(0.055, 14, 10), shoeM);
-      toe.scale.set(1, 0.62, 1);
-      toe.position.set(0, -0.035, 0.115);
+      const toe = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 10), shoeM);
+      toe.scale.set(1, 0.66, 1.25);
+      toe.position.set(0, -0.036, 0.108);
       addOutline(toe, 0.024);
-      const sole = new THREE.Mesh(new THREE.BoxGeometry(0.118, 0.032, 0.215), soleM);
-      sole.position.set(0, -0.072, 0.032);
-      foot.add(shoeBody, toe, sole);
+      // toe cap + heel in a lighter tone: reads as a sneaker, not a block
+      const toeCap = new THREE.Mesh(new THREE.SphereGeometry(0.049, 14, 10), soleM);
+      toeCap.scale.set(0.98, 0.34, 1.06);
+      toeCap.position.set(0, -0.062, 0.112);
+      const heel = new THREE.Mesh(new THREE.BoxGeometry(0.098, 0.05, 0.06), soleM);
+      heel.position.set(0, -0.052, -0.058);
+      const sole = new THREE.Mesh(new THREE.BoxGeometry(0.112, 0.034, 0.212), soleM);
+      sole.position.set(0, -0.076, 0.032);
+      addOutline(sole, 0.022);
+      // laces
+      for (let i = 0; i < 3; i++) {
+        const lace = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.006, 0.012), flat('#f6f4ef'));
+        lace.position.set(0, 0.012 - i * 0.014, 0.045 + i * 0.02);
+        foot.add(lace);
+      }
+      foot.add(shoeBody, toe, toeCap, heel, sole);
       if (o.boots) {
         const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.07, 0.16, 12), shoeM);
         shaft.position.set(0, 0.05, 0);
@@ -271,11 +289,22 @@ export class Character {
     }
 
     if (o.shorts) {
-      const shorts = new THREE.Mesh(new THREE.CylinderGeometry(0.128, 0.172, 0.26, 16), bottomM);
-      shorts.position.y = -0.045;
-      shorts.scale.z = 0.8;
-      addOutline(shorts, 0.026);
-      this.hips.add(shorts);
+      for (const side of [-1, 1] as const) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.099, 0.093, 0.23, 16), bottomM);
+        leg.position.set(0.072 * side, -0.1, 0);
+        leg.scale.set(1, 1, 0.94);
+        addOutline(leg, 0.027);
+        this.hips.add(leg);
+        const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.094, 0.096, 0.03, 16), toon(o.accent === o.bottom ? o.top : o.accent));
+        cuff.position.set(0.072 * side, -0.208, 0);
+        cuff.scale.set(1, 1, 0.94);
+        this.hips.add(cuff);
+      }
+      const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.118, 0.132, 0.12, 16), bottomM);
+      seat.position.y = -0.02;
+      seat.scale.z = 0.86;
+      addOutline(seat, 0.026);
+      this.hips.add(seat);
     }
 
     // ── spine
@@ -288,9 +317,9 @@ export class Character {
       new THREE.Vector2(0.098, 0.0),
       new THREE.Vector2(0.104, 0.07),
       new THREE.Vector2(0.112, 0.15),
-      new THREE.Vector2(0.126, 0.24),
-      new THREE.Vector2(0.143, 0.31),
-      new THREE.Vector2(0.148, 0.355),
+      new THREE.Vector2(0.122, 0.24),
+      new THREE.Vector2(0.138, 0.30),
+      new THREE.Vector2(0.145, 0.35),
       new THREE.Vector2(0.135, 0.395),
       new THREE.Vector2(0.09, 0.415),
       new THREE.Vector2(0.001, 0.42),
@@ -312,8 +341,8 @@ export class Character {
     this.chest.position.y = 0.22;
 
     const neckM = skinM;
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.052, 0.13, 12), neckM);
-    neck.position.y = 0.435;
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.053, 0.115, 12), neckM);
+    neck.position.y = 0.428;
     this.spine.add(neck);
 
     // collarbone / neckline skin patch
@@ -402,11 +431,12 @@ export class Character {
     const armM = sleeveLong ? topM : skinM;
 
     for (const [root, fore, side] of [[this.armL, this.foreL, -1], [this.armR, this.foreR, 1]] as const) {
-      root.position.set(0.138 * side, 0.37, 0);
+      root.position.set(0.128 * side, 0.362, 0);
       root.rotation.z = -this.baseArmRot * side;
 
-      const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.068, 14, 12), topM);
-      shoulder.scale.set(1, 0.9, 0.95);
+      const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 12), topM);
+      shoulder.scale.set(1, 0.82, 0.92);
+      shoulder.position.set(-0.006 * side, 0.006, 0);
       root.add(shoulder);
       const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.18, 4, 12), armM);
       upper.position.y = -0.155;
@@ -421,12 +451,12 @@ export class Character {
         root.add(sleeve);
       }
 
-      fore.position.y = -0.305;
-      const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 10), armM);
+      fore.position.y = -0.292;
+      const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.047, 12, 10), armM);
       fore.add(elbow);
       fore.rotation.x = -0.16;
-      const lower = new THREE.Mesh(new THREE.CapsuleGeometry(0.047, 0.16, 4, 12), armM);
-      lower.position.y = -0.115;
+      const lower = new THREE.Mesh(new THREE.CapsuleGeometry(0.046, 0.145, 4, 12), armM);
+      lower.position.y = -0.106;
       lower.castShadow = true;
       addOutline(lower, 0.024);
       fore.add(lower);
@@ -437,12 +467,20 @@ export class Character {
         fore.add(cuff);
       }
 
-      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 10), skinM);
-      hand.scale.set(0.9, 1.3, 0.62);
-      hand.position.y = -0.275;
-      hand.castShadow = true;
-      addOutline(hand, 0.022);
-      fore.add(hand);
+      const handGroup = new THREE.Group();
+      handGroup.position.y = -0.242;
+      const palm = new THREE.Mesh(new THREE.SphereGeometry(0.043, 12, 10), skinM);
+      palm.scale.set(0.86, 1.15, 0.62);
+      palm.castShadow = true;
+      addOutline(palm, 0.02);
+      const fingers = new THREE.Mesh(new THREE.SphereGeometry(0.037, 12, 8), skinM);
+      fingers.scale.set(0.82, 0.9, 0.55);
+      fingers.position.set(0, -0.045, 0.004);
+      const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.014, 0.026, 3, 8), skinM);
+      thumb.position.set(-0.031 * side, -0.008, 0.012);
+      thumb.rotation.z = side * 0.5;
+      handGroup.add(palm, fingers, thumb);
+      fore.add(handGroup);
 
       root.add(fore);
       this.spine.add(root);
@@ -545,19 +583,23 @@ export class Character {
 
     // fringe: locks from the crown down over the forehead, V-shaped hems
     const fringeSpec: [number, number][][] = [
-      [[-0.10, 1.18], [-0.22, 0.62], [-0.30, 0.16]],
-      [[0.06, 1.22], [0.16, 0.66], [0.22, 0.12]],
-      [[-0.42, 1.12], [-0.55, 0.55], [-0.66, 0.20]],
-      [[0.36, 1.14], [0.52, 0.58], [0.64, 0.22]],
-      [[-0.76, 1.02], [-0.92, 0.45], [-1.00, 0.02]],
-      [[0.72, 1.04], [0.90, 0.48], [1.00, 0.04]],
-      [[0.20, 1.20], [0.34, 0.70], [0.44, 0.30]],
+      [[-0.06, 1.24], [-0.16, 0.66], [-0.24, 0.18]],
+      [[0.08, 1.24], [0.20, 0.68], [0.28, 0.14]],
+      [[-0.32, 1.18], [-0.44, 0.58], [-0.54, 0.22]],
+      [[0.32, 1.18], [0.46, 0.60], [0.56, 0.24]],
+      [[-0.60, 1.10], [-0.74, 0.50], [-0.84, 0.06]],
+      [[0.62, 1.10], [0.78, 0.52], [0.88, 0.08]],
+      [[-0.86, 1.02], [-1.00, 0.42], [-1.08, 0.0]],
+      [[0.86, 1.02], [1.02, 0.44], [1.10, 0.02]],
+      [[0.16, 1.22], [0.30, 0.74], [0.38, 0.34]],
+      [[-0.20, 1.20], [-0.34, 0.72], [-0.42, 0.32]],
+      [[0.0, 1.26], [0.02, 0.80], [0.04, 0.42]],
     ];
     for (let i = 0; i < fringeSpec.length; i++) {
       const f = fringeSpec[i];
       lock(
         f.map(([az, el]) => [az, el, 1.075] as [number, number, number]),
-        0.058, 0.008, i % 4 === 3 ? shadeM : hairM, 0.02,
+        0.05, 0.006, i % 5 === 4 ? shadeM : hairM, 0.018,
       );
     }
 
