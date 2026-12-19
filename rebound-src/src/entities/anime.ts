@@ -53,27 +53,52 @@ export function flat(color: string, opts: { opacity?: number; map?: THREE.Textur
 }
 
 // ── outline ─────────────────────────────────────────────────────────────────
+// Screen-space inverted hull: every line is the same width in pixels no matter
+// how far the camera is, the way cel-shaded games draw them. A world-space hull
+// turns into a fat black ring around a face at portrait distance, which is
+// exactly what used to happen with the head and hair.
+const outlineViewport = { value: new THREE.Vector2(1600, 900) };
+const OUTLINE_PIXELS = 1.15;
+
+/** Feeds the drawing-buffer size to the shader so lines stay N pixels wide. */
+export function setOutlineViewport(width: number, height: number) {
+  outlineViewport.value.set(Math.max(1, width), Math.max(1, height));
+}
+
 const outlineMats = new Map<number, THREE.ShaderMaterial>();
 function outlineMaterial(thickness: number) {
   const key = Math.round(thickness * 1000);
   let m = outlineMats.get(key);
   if (!m) {
     m = new THREE.ShaderMaterial({
-      uniforms: { uThickness: { value: thickness }, uColor: { value: new THREE.Color(INK) } },
+      uniforms: {
+        uThickness: { value: thickness },
+        uColor: { value: new THREE.Color(INK) },
+        uViewport: outlineViewport,
+      },
       vertexShader: /* glsl */`
         uniform float uThickness;
+        uniform vec2 uViewport;
         void main() {
           vec3 n = normalize(normalMatrix * normal);
-          vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          float dist = max(-mv.z, 0.05);
-          mv.xyz += n * uThickness * (0.10 + dist * 0.055);
-          gl_Position = projectionMatrix * mv;
+          vec4 clip = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          // tilt the direction with the aspect ratio so lines stay even
+          vec2 dir = vec2(n.x, n.y * (uViewport.x / uViewport.y));
+          float len = length(dir);
+          if (len > 1e-4) {
+            dir /= len;
+            // uThickness is authored in the same units as before (~0.02), so a
+            // scale of 60 turns it into roughly two pixels of ink
+            clip.xy += dir * (uThickness * 60.0 * ${OUTLINE_PIXELS.toFixed(2)}) * (2.0 / uViewport.y) * clip.w;
+          }
+          gl_Position = clip;
         }`,
       fragmentShader: /* glsl */`
         uniform vec3 uColor;
         void main() { gl_FragColor = vec4(uColor, 1.0); }`,
       side: THREE.BackSide,
     });
+    // all materials share one uniform object, so a single resize updates them
     outlineMats.set(key, m);
   }
   return m;

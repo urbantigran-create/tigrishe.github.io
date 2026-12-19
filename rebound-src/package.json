@@ -20,7 +20,8 @@
     "models:one": "python3 scripts/blender/head.py",
     "blender": "scripts/blender/blender",
     "assets:audit": "node scripts/assets-audit.mjs",
-    "browser": "node scripts/local-browser.mjs"
+    "browser": "node scripts/local-browser.mjs",
+    "portrait": "node scripts/portrait.mjs"
   },
   "dependencies": {
     "three": "0.187.0"

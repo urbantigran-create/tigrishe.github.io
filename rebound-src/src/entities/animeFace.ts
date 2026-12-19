@@ -202,7 +202,7 @@ function drawBrow(ctx: Ctx, cx: number, cy: number, w: number, style: FaceStyle,
   ctx.rotate(angle * side);
   ctx.fillStyle = style.brow;
   ctx.beginPath();
-  const h = 13;
+  const h = 11;
   // thick at the inner end, tapering out — the brows in the comic are heavy
   ctx.moveTo(-w * 0.5 * side, h * 0.7);
   ctx.quadraticCurveTo(-w * 0.12 * side, -h * 1.2, w * 0.44 * side, -h * 0.35);
@@ -288,17 +288,19 @@ export function paintFace({ emotion, blink, style }: FacePaintOptions): HTMLCanv
   const ctx = canvas.getContext('2d')!;
   ctx.clearRect(0, 0, SIZE, SIZE);
 
-  const eyeY = 268;
-  const eyeDX = 90;
-  const eyeW = 82;
-  const eyeH = 74;
+  // Slightly larger and further apart than the first pass: at gameplay camera
+  // distance the comic's eyes have to stay readable without going chibi.
+  const eyeY = 266;
+  const eyeDX = 95;
+  const eyeW = 92;
+  const eyeH = 80;
 
   const table: Record<Emotion, {
     open: number; browAngle: number; browLift: number; browLiftR?: number;
     mouth: MouthSpec; blush: number; tilt: number; crescent?: boolean; closed?: boolean;
   }> = {
-    neutral: { open: 1, browAngle: 0.02, browLift: 0, mouth: { w: 34, h: 9, curve: 0.2, open: false }, blush: 0, tilt: 0 },
-    smile: { open: 0.92, browAngle: 0.05, browLift: -4, mouth: { w: 52, h: 15, curve: 0.75, open: false }, blush: 0.35, tilt: 0 },
+    neutral: { open: 1, browAngle: 0.02, browLift: 0, mouth: { w: 44, h: 12, curve: 0.25, open: false }, blush: 0, tilt: 0 },
+    smile: { open: 0.92, browAngle: 0.05, browLift: -4, mouth: { w: 58, h: 17, curve: 0.75, open: false }, blush: 0.35, tilt: 0 },
     laugh: { open: 0, browAngle: 0.12, browLift: -6, mouth: { w: 66, h: 30, curve: 0.9, open: true, teeth: true }, blush: 0.45, tilt: 0, crescent: true },
     surprise: { open: 1.18, browAngle: 0.2, browLift: -18, mouth: { w: 26, h: 22, curve: 0.15, open: true }, blush: 0.12, tilt: 0 },
     sad: { open: 0.9, browAngle: -0.34, browLift: -2, mouth: { w: 32, h: 10, curve: -0.6, open: false }, blush: 0.1, tilt: 0.03 },
@@ -364,7 +366,7 @@ export function paintFace({ emotion, blink, style }: FacePaintOptions): HTMLCanv
     drawBrow(
       ctx,
       256 + side * (eyeDX + 2),
-      eyeY - 52,
+      eyeY - 55,
       eyeW * 0.7,
       style,
       spec.browAngle,
@@ -381,7 +383,7 @@ export function paintFace({ emotion, blink, style }: FacePaintOptions): HTMLCanv
     ctx.lineWidth = 6;
     for (const side of [-1, 1] as const) {
       ctx.beginPath();
-      ctx.ellipse(256 + side * eyeDX, eyeY - 2, 56, 46, 0, 0, Math.PI * 2);
+      ctx.ellipse(256 + side * eyeDX, eyeY - 2, 61, 50, 0, 0, Math.PI * 2);
       ctx.stroke();
       // glass tint
       ctx.fillStyle = 'rgba(180,220,255,.10)';

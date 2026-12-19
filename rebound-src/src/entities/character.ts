@@ -199,14 +199,14 @@ export class Character {
       // shorts: the leg opening rides the thigh, so a stride can't clip through it
       if (o.shorts) {
         const shortsM = toon(o.bottom);
-        const legOpening = new THREE.Mesh(new THREE.CylinderGeometry(0.094, 0.104, 0.26, 16), shortsM);
-        legOpening.position.y = -0.108;
+        const legOpening = new THREE.Mesh(new THREE.CylinderGeometry(0.091, 0.097, 0.19, 16), shortsM);
+        legOpening.position.y = -0.082;
         legOpening.scale.set(1, 1, 0.95);
         legOpening.castShadow = true;
         addOutline(legOpening, 0.026);
         root.add(legOpening);
-        const hem = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.107, 0.026, 16), shortsM);
-        hem.position.y = -0.234;
+        const hem = new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.100, 0.024, 16), shortsM);
+        hem.position.y = -0.176;
         hem.scale.set(1, 1, 0.95);
         root.add(hem);
       }
@@ -286,11 +286,13 @@ export class Character {
       new THREE.Vector2(0.001, -0.14),
       new THREE.Vector2(0.075, -0.13),
       new THREE.Vector2(0.112, -0.09),
-      new THREE.Vector2(0.122, -0.02),
-      new THREE.Vector2(0.116, 0.04),
+      new THREE.Vector2(0.116, -0.02),
+      new THREE.Vector2(0.110, 0.04),
       new THREE.Vector2(0.001, 0.05),
     ];
-    const pelvis = new THREE.Mesh(new THREE.LatheGeometry(pelvicPts, 18), o.bareLegs ? skinM : bottomM);
+    // shorts cover the seat too: bare legs start below the hem, not at the hips
+    const pelvisMat = o.shorts ? bottomM : o.bareLegs ? skinM : bottomM;
+    const pelvis = new THREE.Mesh(new THREE.LatheGeometry(pelvicPts, 18), pelvisMat);
     pelvis.scale.set(1, 1, 0.8);
     pelvis.castShadow = true;
     addOutline(pelvis, 0.028);
@@ -613,7 +615,7 @@ export class Character {
 
     // cap: covers the crown and the back, deliberately open at the face
     const cap = new THREE.Mesh(
-      new THREE.SphereGeometry(HEAD_R * 1.075, 32, 22, Math.PI / 2 + 0.58, Math.PI * 2 - 1.16, 0, Math.PI * 0.66),
+      new THREE.SphereGeometry(HEAD_R * 1.075, 32, 22, Math.PI / 2 + 0.58, Math.PI * 2 - 1.16, 0, Math.PI * 0.75),
       hairM,
     );
     cap.scale.set(1, 1.13, 1.0);
@@ -670,6 +672,12 @@ export class Character {
         [side * 1.30, 0.05, 1.10],
         [side * 1.16, -0.62, 1.04],
       ], 0.078, 0.02, shadeM, 0.026);
+      // shorter inner strand so the side of the face is framed, not curtained
+      lock([
+        [side * 0.92, 0.62, 1.06],
+        [side * 1.02, 0.02, 1.09],
+        [side * 0.94, -0.42, 1.03],
+      ], 0.05, 0.012, hairM, 0.022);
     }
 
     switch (o.hairStyle) {

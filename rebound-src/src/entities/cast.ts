@@ -4,18 +4,18 @@ import type { CharacterOptions } from './character';
  * Canon looks from the «Rebound of the Heart» cast art (octo_pie_ & pokuyaki).
  * Every value maps to a piece of the procedural model.
  *
- * Kai is the pale, silver-haired photographer with dark roots, a plaster on his
- * cheek and a yellow lettered tee; Chips is the tall, dark-skinned ball player
+ * Kai is the pale photographer with blond-into-brown hair, a plaster on his
+ * cheek and a white tee; Chips is the tall, dark-skinned ball player
  * with freckles, locs and headphones round his neck; Van is the blond in the
  * black cap and orange plaid; Dawn is the newspaper president with the afro,
  * round glasses and yellow knit; Mimi is pink-haired with green eyes; Noah is
  * the class president with headphones on his head.
  */
 export const CHAR_LOOKS: Record<string, CharacterOptions> = {
-  // Kai Han — silver-lavender hair with dark roots, blue eyes, plaster, tee.
+  // Kai Han — canon: blond that darkens to light brown, blue eyes, plaster, white tee.
   kai: {
-    skin: '#f2d3b8', hair: '#ded7e2', hairShade: '#8b8195', hairHighlight: '#f4f0f6',
-    hairStyle: 'short', top: '#f2f0ec', bottom: '#6b6a75', shoes: '#f4f6fa', sole: '#c9d5e6',
+    skin: '#f2d3b8', hair: '#e2c184', hairShade: '#c9a866', hairHighlight: '#f7e6b6',
+    hairStyle: 'short', top: '#f2f0ec', bottom: '#4e5468', shoes: '#f4f6fa', sole: '#c9d5e6',
     accent: '#8fd3d6', outfit: 'tee', sleeve: 'short', shorts: true, bareLegs: true, print: 'tummy',
     bandaid: true, socks: '#f6f3ec',
     eye: '#7fb6dc', eyeDark: '#2c5776', lash: '#4a4152', height: 1.74, accessory: 'camera',

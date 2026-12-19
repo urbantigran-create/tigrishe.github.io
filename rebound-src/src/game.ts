@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { World } from './world/world';
 import { Character } from './entities/character';
 import { CHAR_LOOKS } from './entities/cast';
+import { setOutlineViewport } from './entities/anime';
 import { Player } from './entities/player';
 import { CameraRig } from './systems/camera';
 import { Input } from './core/input';
@@ -77,6 +78,9 @@ export class Game {
     const pr = this.save.settings.quality === 'low' ? 1 : this.save.settings.quality === 'ultra' ? 2 : 1.6;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pr));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
+    // the headless probes stub the renderer, so ask it politely
+    const buffer = this.renderer.getDrawingBufferSize?.(new THREE.Vector2());
+    setOutlineViewport(buffer?.x || window.innerWidth, buffer?.y || window.innerHeight);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     // Filmic tone mapping keeps cel colours from clipping to pure white under
     // the strong key light (that was the "models look washed out" bug).
@@ -1391,6 +1395,8 @@ export class Game {
 
   private onResize() {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
+    const buffer = this.renderer.getDrawingBufferSize?.(new THREE.Vector2());
+    setOutlineViewport(buffer?.x || window.innerWidth, buffer?.y || window.innerHeight);
     this.rig.resize(window.innerWidth / window.innerHeight);
     this.rig.camera.updateProjectionMatrix();
   }
