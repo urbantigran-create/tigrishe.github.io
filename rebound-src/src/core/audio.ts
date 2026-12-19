@@ -359,19 +359,48 @@ export class AudioEngine {
     }
   }
 
+  private voiceCache: SpeechSynthesisVoice[] = [];
+
+  private allVoices(): SpeechSynthesisVoice[] {
+    if (!('speechSynthesis' in window)) return [];
+    const v = window.speechSynthesis.getVoices();
+    if (v.length) this.voiceCache = v;
+    return this.voiceCache;
+  }
+
+  /** Scores the installed system voices so each character gets the closest match. */
+  private pickVoice(lang: Lang, female: boolean): SpeechSynthesisVoice | undefined {
+    const pool = this.allVoices().filter(v => v.lang.toLowerCase().startsWith(lang));
+    if (!pool.length) return undefined;
+    const femaleNames = /(female|woman|alina|alena|alyona|milena|katya|irina|anna|maria|mary|samantha|victoria|karen|moira|tessa|zira|aria|jenny|sonia|elena|daria|olga|yelena|susan|fiona|serena|amelie|joana)/;
+    const maleNames = /(male|man|pavel|dmitri|dmitry|yuri|yuriy|alexander|aleksandr|daniel|fred|george|arthur|guy|david|mark|thomas|oliver|jorge|diego|aleksey|maxim)/;
+    const score = (v: SpeechSynthesisVoice) => {
+      const n = v.name.toLowerCase();
+      let s = 0;
+      if (v.lang.toLowerCase().replace('_', '-') === (lang === 'ru' ? 'ru-ru' : 'en-us')) s += 2;
+      if (/natural|neural|premium|enhanced|online|wavenet/.test(n)) s += 6;
+      if (/google/.test(n)) s += 3;
+      if (v.localService) s += 2;
+      if (female && femaleNames.test(n)) s += 4;
+      if (!female && maleNames.test(n)) s += 4;
+      if (/compact|espeak|robot/.test(n)) s -= 3;
+      return s;
+    };
+    return pool.slice().sort((a, b) => score(b) - score(a))[0];
+  }
+
   /** Fallback speech synthesis, tuned per character. */
   speak(text: string, lang: Lang, profile: { pitch: number; rate: number; voiceHint?: string }) {
     if (!('speechSynthesis' in window) || !text.trim()) return;
     try {
       window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
-      const voices = window.speechSynthesis.getVoices();
-      const want = lang === 'ru' ? /ru[-_]/i : /en[-_]/i;
-      const pool = voices.filter(v => want.test(v.lang));
-      if (pool.length) {
-        const hint = profile.voiceHint ? pool.find(v => v.name.toLowerCase().includes((profile.voiceHint || '').toLowerCase())) : undefined;
-        u.voice = hint || pool[0];
-      }
+      const female = profile.pitch > 1;
+      const hint = profile.voiceHint
+        ? this.allVoices().find(v => v.name.toLowerCase().includes((profile.voiceHint || '').toLowerCase()))
+        : undefined;
+      const voice = hint ?? this.pickVoice(lang, female);
+      if (voice) u.voice = voice;
       u.lang = lang === 'ru' ? 'ru-RU' : 'en-US';
       u.pitch = profile.pitch;
       u.rate = profile.rate;

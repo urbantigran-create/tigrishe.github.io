@@ -1,0 +1,296 @@
+/**
+ * Shared building blocks for the anime/cel-shaded character models:
+ *  - cached toon materials (flat colour + stepped ramp, like the reference art)
+ *  - a screen-space-thickness inverted-hull outline (the ink line of the comic)
+ *  - a ribbon builder used for hair locks, ribbons and cloth strips
+ *  - canvas shirt prints
+ */
+import * as THREE from 'three';
+import { toonGradient } from '../world/textures';
+
+export const INK = 0x1b1622;
+
+const matCache = new Map<string, THREE.MeshToonMaterial>();
+export function toon(color: string, opts: { doubleSide?: boolean; map?: THREE.Texture } = {}) {
+  const key = `${color}|${opts.doubleSide ? 'd' : ''}|${opts.map ? opts.map.uuid : ''}`;
+  let m = matCache.get(key);
+  if (!m) {
+    m = new THREE.MeshToonMaterial({
+      color: new THREE.Color(color),
+      gradientMap: toonGradient(4),
+      map: opts.map ?? null,
+      side: opts.doubleSide ? THREE.DoubleSide : THREE.FrontSide,
+    });
+    matCache.set(key, m);
+  }
+  return m;
+}
+
+export function flat(color: string, opts: { opacity?: number; map?: THREE.Texture; doubleSide?: boolean } = {}) {
+  return new THREE.MeshBasicMaterial({
+    color: new THREE.Color(color),
+    map: opts.map ?? null,
+    transparent: (opts.opacity ?? 1) < 1,
+    opacity: opts.opacity ?? 1,
+    depthWrite: (opts.opacity ?? 1) >= 1,
+    side: opts.doubleSide ? THREE.DoubleSide : THREE.FrontSide,
+  });
+}
+
+// ── outline ─────────────────────────────────────────────────────────────────
+const outlineMats = new Map<number, THREE.ShaderMaterial>();
+function outlineMaterial(thickness: number) {
+  const key = Math.round(thickness * 1000);
+  let m = outlineMats.get(key);
+  if (!m) {
+    m = new THREE.ShaderMaterial({
+      uniforms: { uThickness: { value: thickness }, uColor: { value: new THREE.Color(INK) } },
+      vertexShader: /* glsl */`
+        uniform float uThickness;
+        void main() {
+          vec3 n = normalize(normalMatrix * normal);
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          float dist = max(-mv.z, 0.05);
+          mv.xyz += n * uThickness * (0.10 + dist * 0.055);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: /* glsl */`
+        uniform vec3 uColor;
+        void main() { gl_FragColor = vec4(uColor, 1.0); }`,
+      side: THREE.BackSide,
+    });
+    outlineMats.set(key, m);
+  }
+  return m;
+}
+
+/** Adds an inverted-hull outline as a child of `mesh`. */
+export function addOutline(mesh: THREE.Mesh, thickness = 0.03) {
+  const o = new THREE.Mesh(mesh.geometry, outlineMaterial(thickness));
+  o.castShadow = false;
+  o.receiveShadow = false;
+  o.renderOrder = -1;
+  o.matrixAutoUpdate = false;
+  mesh.add(o);
+  return o;
+}
+
+// ── ribbon / hair lock ──────────────────────────────────────────────────────
+export interface RibbonOptions {
+  /** Half-width at the root and at the tip. */
+  width: number;
+  tipWidth?: number;
+  thickness?: number;
+  /** Outward direction used to flatten the lock against the skull. */
+  push?: THREE.Vector3;
+  segments?: number;
+  material: THREE.Material;
+  twist?: number;
+}
+
+/**
+ * Builds a tapered, slightly curved flat lock from control points.
+ * Used for bangs, ponytails, ribbons, jacket flaps.
+ */
+export function ribbon(points: THREE.Vector3[], opts: RibbonOptions): THREE.Mesh {
+  const seg = opts.segments ?? Math.max(6, points.length * 4);
+  const curve = new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.4);
+  const rings: THREE.Vector3[][] = [];
+  const up = new THREE.Vector3(0, 1, 0);
+  const tmpTangent = new THREE.Vector3();
+  const tmpSide = new THREE.Vector3();
+  const tmpNormal = new THREE.Vector3();
+
+  for (let i = 0; i <= seg; i++) {
+    const t = i / seg;
+    const c = curve.getPoint(t);
+    curve.getTangent(t, tmpTangent).normalize();
+    const push = opts.push ? opts.push.clone().normalize() : c.clone().setY(0).normalize();
+    tmpSide.crossVectors(tmpTangent, Math.abs(tmpTangent.dot(up)) > 0.95 ? push : up).normalize();
+    if (tmpSide.lengthSq() < 0.001) tmpSide.set(1, 0, 0);
+    tmpNormal.crossVectors(tmpSide, tmpTangent).normalize().lerp(push, 0.55).normalize();
+    const w = THREE.MathUtils.lerp(opts.width, opts.tipWidth ?? opts.width * 0.25, t * t) * 0.5;
+    const th = (opts.thickness ?? opts.width * 0.32) * (1 - t * 0.6) * 0.5;
+    const twist = (opts.twist ?? 0) * t;
+    const s = tmpSide.clone().multiplyScalar(Math.cos(twist)).addScaledVector(tmpNormal, Math.sin(twist));
+    const n = tmpNormal.clone().multiplyScalar(Math.cos(twist)).addScaledVector(tmpSide, -Math.sin(twist));
+    rings.push([
+      c.clone().addScaledVector(s, w).addScaledVector(n, th),
+      c.clone().addScaledVector(s, -w).addScaledVector(n, th),
+      c.clone().addScaledVector(s, -w).addScaledVector(n, -th),
+      c.clone().addScaledVector(s, w).addScaledVector(n, -th),
+    ]);
+  }
+
+  const positions: number[] = [];
+  for (const ring of rings) for (const v of ring) positions.push(v.x, v.y, v.z);
+  const indices: number[] = [];
+  for (let i = 0; i < rings.length - 1; i++) {
+    const a = i * 4;
+    const b = (i + 1) * 4;
+    for (let k = 0; k < 4; k++) {
+      const k2 = (k + 1) % 4;
+      indices.push(a + k, b + k, b + k2);
+      indices.push(a + k, b + k2, a + k2);
+    }
+  }
+  // caps
+  indices.push(0, 2, 1, 0, 3, 2);
+  const last = (rings.length - 1) * 4;
+  indices.push(last, last + 1, last + 2, last, last + 2, last + 3);
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, opts.material);
+  mesh.castShadow = true;
+  return mesh;
+}
+
+/** Simple round-capped limb from a radius profile. */
+export function limb(radiusTop: number, radiusBottom: number, length: number, material: THREE.Material, segments = 14) {
+  const geo = new THREE.CylinderGeometry(radiusTop, radiusBottom, length, segments, 1, false);
+  const mesh = new THREE.Mesh(geo, material);
+  // round the caps so limbs never read as raw cylinders
+  mesh.castShadow = true;
+  return mesh;
+}
+
+/** Canvas print for t-shirts / posters / plaid. */
+export function canvasTexture(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  draw(ctx);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+export function teePrint(kind: 'hearts' | 'smiley' | 'plaid' | 'stripes', base: string): THREE.CanvasTexture {
+  return canvasTexture(256, 256, (ctx) => {
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 0, 256, 256);
+    if (kind === 'hearts') {
+      const words = ['MY', 'HEART', 'HURTS'];
+      const colors = ['#ffd166', '#ff6b8a', '#7ad7f0'];
+      words.forEach((word, i) => {
+        ctx.save();
+        ctx.translate(128, 74 + i * 56);
+        ctx.rotate((i - 1) * 0.05);
+        ctx.font = 'bold 44px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = colors[i];
+        ctx.fillText(word, 0, 0);
+        ctx.restore();
+      });
+      ctx.fillStyle = '#38d6c2';
+      ctx.beginPath();
+      ctx.arc(196, 214, 16, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (kind === 'smiley') {
+      ctx.strokeStyle = '#2b2330';
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.arc(128, 132, 62, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#2b2330';
+      ctx.beginPath();
+      ctx.arc(106, 114, 9, 0, Math.PI * 2);
+      ctx.arc(150, 114, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(128, 136, 34, 0.2, Math.PI - 0.2);
+      ctx.stroke();
+      // headphones on the smiley, in honour of Noah
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.arc(128, 132, 74, Math.PI * 1.08, Math.PI * 1.92);
+      ctx.stroke();
+    } else if (kind === 'plaid') {
+      ctx.fillStyle = '#e8934a';
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.fillStyle = 'rgba(120,52,26,.55)';
+      for (let i = 0; i < 256; i += 64) {
+        ctx.fillRect(i, 0, 26, 256);
+        ctx.fillRect(0, i, 256, 26);
+      }
+      ctx.fillStyle = 'rgba(255,240,200,.30)';
+      for (let i = 40; i < 256; i += 64) {
+        ctx.fillRect(i, 0, 6, 256);
+        ctx.fillRect(0, i, 256, 6);
+      }
+    } else {
+      ctx.fillStyle = base;
+      ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 256; i += 42) {
+        ctx.fillStyle = i % 84 === 0 ? 'rgba(255,255,255,.85)' : 'rgba(20,20,30,.25)';
+        ctx.fillRect(0, i, 256, 18);
+      }
+    }
+  });
+}
+
+/** Shirt print baked into the torso UVs (front of a lathe sits at u = 0.25). */
+export function shirtTexture(kind: 'hearts' | 'smiley', base: string): THREE.CanvasTexture {
+  return canvasTexture(512, 512, (ctx) => {
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 0, 512, 512);
+    // subtle fabric shading so the body doesn't read as plastic
+    const g = ctx.createLinearGradient(0, 512, 0, 0);
+    g.addColorStop(0, 'rgba(0,0,0,.10)');
+    g.addColorStop(0.35, 'rgba(0,0,0,0)');
+    g.addColorStop(1, 'rgba(255,255,255,.08)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 512, 512);
+    const cx = 128;
+    if (kind === 'hearts') {
+      const words = ['MY', 'HEART', 'HURTS'];
+      const colors = ['#ffd166', '#ff6b8a', '#7ad7f0'];
+      words.forEach((word, i) => {
+        ctx.save();
+        ctx.translate(cx, 196 + i * 24);
+        ctx.rotate((i - 1) * 0.05);
+        ctx.font = 'bold 19px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = colors[i];
+        ctx.fillText(word, 0, 0);
+        ctx.restore();
+      });
+      ctx.strokeStyle = '#38d6c2';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(cx, 288, 9, 0, Math.PI * 2);
+      ctx.stroke();
+      // little heart
+      ctx.fillStyle = '#ff6b8a';
+      ctx.beginPath();
+      ctx.moveTo(cx, 320);
+      ctx.bezierCurveTo(cx - 13, 306, cx - 8, 294, cx, 302);
+      ctx.bezierCurveTo(cx + 8, 294, cx + 13, 306, cx, 320);
+      ctx.fill();
+    } else {
+      ctx.strokeStyle = '#2b2330';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(cx, 250, 30, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#2b2330';
+      ctx.beginPath();
+      ctx.arc(cx - 10, 243, 4, 0, Math.PI * 2);
+      ctx.arc(cx + 10, 243, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(cx, 252, 15, 0.25, Math.PI - 0.25);
+      ctx.stroke();
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(cx, 250, 36, Math.PI * 1.1, Math.PI * 1.9);
+      ctx.stroke();
+    }
+  });
+}

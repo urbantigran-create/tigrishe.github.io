@@ -21,6 +21,9 @@ export class Input {
   private stickZone: HTMLElement | null = null;
   private stickEl: HTMLElement | null = null;
   private isTouch = false;
+  /** True while the game is in free play, so a click can capture the mouse. */
+  pointerLockAllowed = false;
+  private zoomDelta = 0;
 
   constructor(private readonly canvas: HTMLElement) {
     this.isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
@@ -53,25 +56,45 @@ export class Input {
     window.addEventListener('blur', () => { this.keys.clear(); this.run = false; });
   }
 
+  private get locked() {
+    return typeof document !== 'undefined' && document.pointerLockElement === this.canvas;
+  }
+
   private bindPointer() {
     const el = this.canvas;
     el.addEventListener('pointerdown', (e) => {
       if (!this.enabled) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
+      // Mouse look: capture the cursor on the first click of free play.
+      if (e.pointerType === 'mouse' && this.pointerLockAllowed && !this.locked) {
+        const ask = (el as HTMLCanvasElement).requestPointerLock;
+        try { (ask as unknown as (o?: object) => Promise<void>)?.call(el, { unadjustedMovement: false }); } catch { /* fall back to drag-look */ }
+      }
+      if (this.locked && e.pointerType === 'mouse') this.pressed.add('shoot');
       this.pointerLook.set(e.pointerId, { x: e.clientX, y: e.clientY });
     });
     window.addEventListener('pointermove', (e) => {
       if (!this.enabled) return;
       if (this.stickPointer === e.pointerId) { this.updateStick(e.clientX, e.clientY); return; }
+      if (this.locked) {
+        const k = 0.0023 * this.sensitivity;
+        this.look.x -= (e.movementX ?? 0) * k;
+        this.look.y += (this.invertY ? 1 : -1) * (e.movementY ?? 0) * k;
+        return;
+      }
       const prev = this.pointerLook.get(e.pointerId);
       if (!prev) return;
       const dx = e.clientX - prev.x;
       const dy = e.clientY - prev.y;
       prev.x = e.clientX; prev.y = e.clientY;
-      const k = (e.pointerType === 'touch' ? 0.0055 : 0.0042) * this.sensitivity;
+      const k = (e.pointerType === 'touch' ? 0.0055 : 0.0048) * this.sensitivity;
       this.look.x -= dx * k;
       this.look.y += (this.invertY ? dy : -dy) * k;
     });
+    window.addEventListener('wheel', (e) => {
+      if (!this.enabled) return;
+      this.zoomDelta += Math.sign(e.deltaY);
+    }, { passive: true });
     const endPointer = (e: PointerEvent) => {
       this.pointerLook.delete(e.pointerId);
       if (this.stickPointer === e.pointerId) this.releaseStick();
@@ -108,6 +131,20 @@ export class Input {
     if (this.stickEl) {
       const inner = this.stickEl.querySelector('i') as HTMLElement | null;
       if (inner) inner.style.transform = `translate(${cl * (dx / len)}px, ${cl * (dy / len)}px)`;
+    }
+  }
+
+  consumeZoom() {
+    const z = this.zoomDelta;
+    this.zoomDelta = 0;
+    return z;
+  }
+
+  /** Lets the pointer lock go (menus, dialogues, pause). */
+  releasePointer() {
+    if (typeof document === 'undefined') return;
+    if (document.pointerLockElement === this.canvas) {
+      document.exitPointerLock?.();
     }
   }
 
@@ -156,6 +193,7 @@ export class Input {
   endFrame() { this.pressed.clear(); }
 
   releaseAll() {
+    this.releasePointer();
     this.keys.clear();
     this.pressed.clear();
     this.look.set(0, 0);

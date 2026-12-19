@@ -46,7 +46,8 @@ export async function runChapter(index: number, host: ChapterHost): Promise<void
 }
 
 async function runChapter1(host: ChapterHost) {
-  host.npc('mimi', { x: -4.4, z: -26.2, visible: true, emo: 'smile', facePlayer: true });
+  // she opens the chapter standing right next to Kai, then waits by the board
+  host.npc('mimi', { x: -1.8, z: 23.2, visible: true, emo: 'smile', facePlayer: true });
   host.npc('chips', { visible: false });
   host.npc('van', { visible: false });
   host.npc('noah', { x: 8.5, z: 12.5, visible: true, facePlayer: false });
@@ -64,7 +65,6 @@ async function runChapter1(host: ChapterHost) {
     ru: 'Фотоохота: три кадра', en: 'Photo hunt: three frames',
   });
   host.toast({ ru: 'Мими: «Уже лучше. Теперь — люди»', en: 'Mimi: “Better. Now shoot people.”' });
-  await host.dialog('ch1_ball');
   await host.teleport('yard', 13.2, 0, 4.2, Math.PI);
   host.npc('chips', { x: 13, z: 0.6, visible: true, emo: 'smile', facePlayer: true });
   await host.dialog('ch1_ball');
@@ -124,7 +124,7 @@ async function runChapter2(host: ChapterHost) {
 
 async function runChapter3(host: ChapterHost) {
   host.mood('sunset');
-  host.npc('chips', { x: 120.2, z: -4.4, visible: true, emo: 'soft', facePlayer: true });
+  host.npc('chips', { x: 120.2, y: 13, z: -4.4, visible: true, emo: 'soft', facePlayer: true });
   host.npc('mimi', { visible: false });
   host.npc('van', { visible: false });
   host.npc('noah', { visible: false });
@@ -136,7 +136,7 @@ async function runChapter3(host: ChapterHost) {
     { ru: 'Один кадр. Лучший', en: 'One frame. The best one' },
     new THREE.Vector3(120.2, 13, -3.2), 2.6);
   await host.photo(1, 65, ['chips'], { ru: 'Кадр для стенда', en: 'The stand photo' });
-  host.npc('mimi', { x: 117.4, z: 0.6, visible: true, emo: 'smile', facePlayer: true });
+  host.npc('mimi', { x: 117.4, y: 13, z: 0.6, visible: true, emo: 'smile', facePlayer: true });
   await host.dialog('ch3_final');
   host.flag('ch3_done', true);
   await host.ending(2);

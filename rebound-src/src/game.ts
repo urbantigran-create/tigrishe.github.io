@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { World } from './world/world';
 import { Character } from './entities/character';
+import { CHAR_LOOKS } from './entities/cast';
 import { Player } from './entities/player';
 import { CameraRig } from './systems/camera';
 import { Input } from './core/input';
@@ -23,6 +24,7 @@ interface Npc {
   char: Character;
   ambient: string;
   home: THREE.Vector3;
+  defaultHome?: THREE.Vector3;
   visible: boolean;
   facePlayer: boolean;
 }
@@ -74,8 +76,9 @@ export class Game {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pr));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.02;
+    // No filmic tone mapping: the reference art is flat and saturated, and ACES
+    // desaturates exactly the cel colours the characters are made of.
+    this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.shadowMap.enabled = this.save.settings.quality !== 'low';
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     T.setMaxAnisotropy(this.renderer.capabilities.getMaxAnisotropy());
@@ -93,6 +96,7 @@ export class Game {
     this.world.scene = this.scene;
     this.scene.add(this.world.root);
     this.scene.fog = null;
+    this.rig.colliders = this.world.colliders;
 
     this.playerChar = this.makeCharacter('kai');
     this.player = new Player(this.playerChar);
@@ -174,6 +178,7 @@ export class Game {
       },
       toast: (text) => { if (text) this.ui.toast(text); },
       setLocked: (locked) => {
+        if (!locked) this.input.setShootHeld(false);
         this.player.locked = locked;
         this.syncLock();
         this.ui.setInteractLabel(locked ? t('ui.touch_shoot') : t('ui.interact'));
@@ -268,7 +273,8 @@ export class Game {
       this.scene.add(char.group);
       this.npcs.set(d.id, {
         id: d.id, char, ambient: d.ambient,
-        home: new THREE.Vector3(...d.pos), visible: true, facePlayer: true,
+        home: new THREE.Vector3(...d.pos), defaultHome: new THREE.Vector3(...d.pos),
+        visible: true, facePlayer: true,
       });
     }
   }
@@ -360,14 +366,22 @@ export class Game {
   showMenu() {
     this.mode = 'menu';
     this.paused = false;
+    this.input.releaseAll();
+    this.ui.setTouchVisible(false);
     this.audio.startMusic('menu');
     this.world.setMood('day');
     this.player.setPosition(0, 0, 22);
+    this.player.area = 'yard';
     this.player.faceYaw(Math.PI);
     this.player.locked = true;
+    this.rig.yaw = 0;
+    this.rig.pitch = 0.12;
+    this.rig.setTargetDistance(4.4);
     for (const npc of this.npcs.values()) {
       npc.char.group.visible = true;
-      npc.char.group.position.copy(npc.home);
+      npc.char.group.position.copy(npc.defaultHome ?? npc.home);
+      npc.home.copy(npc.char.group.position);
+      npc.char.group.rotation.y = Math.PI;
       npc.char.setEmotion('neutral');
     }
     this.ui.clear();
@@ -546,6 +560,7 @@ export class Game {
   }
 
   private openJournal() {
+    this.freePointer();
     this.ui.setJournalBadge(0);
     this.journalFromPlay = this.mode === 'play' && !this.paused && !this.dialogue.active;
     if (this.journalFromPlay) this.paused = true;
@@ -618,7 +633,13 @@ export class Game {
     this.ui.setChapter(index + 1, ls(CHAPTERS[index].title));
     this.ui.setBond(p.stats.bondChips, p.stats.bondMimi);
     this.player.locked = false;
+    this.player.area = 'yard';
+    this.world.setMood('day');
     this.rig.follow();
+    this.rig.setTargetDistance(4.4);
+    this.rig.minY = 0.7;
+    this.ui.setTouchVisible(this.input.touchMode);
+    this.syncLock();
     await this.ui.fade(true, 420);
     this.audio.startMusic('day');
     if (index === 0) {
@@ -741,8 +762,16 @@ export class Game {
     this.syncLock();
   }
 
+  /** Stops mouse capture so DOM screens and dialogue boxes stay clickable. */
+  private freePointer() {
+    this.input.pointerLockAllowed = false;
+    this.input.releasePointer();
+  }
+
   private syncLock() {
     this.player.locked = this.dialogue.active || this.basket.active || this.photo.active || this.mode !== 'play';
+    this.input.pointerLockAllowed = this.mode === 'play' && !this.paused && !this.dialogue.active && !this.basket.active;
+    if (!this.input.pointerLockAllowed) this.input.releasePointer();
   }
 
   private nearestNpc(maxDist = 2.4): Npc | null {
@@ -770,6 +799,7 @@ export class Game {
 
     for (const npc of this.npcs.values()) {
       if (!npc.char.group.visible) continue;
+      if (Math.abs(npc.char.group.position.y - this.player.pos.y) > 1.6) continue;
       const d = Math.hypot(npc.char.group.position.x - this.player.pos.x, npc.char.group.position.z - this.player.pos.z);
       consider(d, `${t('ui.talk')} · ${ls(NPC_NAMES[npc.id] ?? { ru: '', en: '' })}`, () => {
         if (this.dialogue.active) return;
@@ -802,6 +832,7 @@ export class Game {
 
   private startAmbient(npc: Npc) {
     if (this.dialogue.active) return;
+    this.freePointer();
     this.dialogue.start(npc.ambient);
     this.ui.letterbox(false);
     this.player.locked = true;
@@ -883,6 +914,7 @@ export class Game {
         await this.ui.chapterCard(num, ls(title), ls(subtitle));
       },
       dialog: (id) => new Promise<void>((resolve) => {
+        this.freePointer();
         this.partnerSet = null;
         this.dialogue.start(id, () => resolve());
         this.player.locked = true;
@@ -918,6 +950,7 @@ export class Game {
         return res;
       },
       basket: async (shots, opponent, practice) => {
+        this.freePointer();
         await this.teleport('yard', 13.2, 0, 4.2, Math.PI);
         const rim = this.world.hoops[0].rim;
         this.basket.setRim(rim, rim.z - 0.15, new THREE.Vector3(13, 0, 2.6));
@@ -977,6 +1010,7 @@ export class Game {
   }
 
   private async chapterEnding(index: number) {
+    this.freePointer();
     this.endChaptersMark(index);
     const last = index >= CHAPTERS.length - 1;
     if (last) {
@@ -1090,6 +1124,15 @@ export class Game {
     if (this.input.consume('photo')) this.togglePhoto();
 
     this.rig.applyLook(look);
+
+    const zoom = this.input.consumeZoom();
+    if (zoom !== 0) {
+      if (this.photo.active) this.rig.zoom(Math.min(4, Math.max(1, this.rig.photoZoom - zoom * 0.3)));
+      else this.rig.setTargetDistance(Math.min(7.2, Math.max(2.5, this.rig.targetDist + zoom * 0.5)));
+    }
+    this.input.pointerLockAllowed = !this.paused && !this.dialogue.active && !this.basket.active;
+    if (!this.input.pointerLockAllowed) this.input.releasePointer();
+    this.rig.minY = this.player.pos.y + 0.55;
 
     if (this.photo.active) {
       if (this.input.consume('interact') || this.input.consume('jump') || this.input.consume('shoot')) this.photo.capture();
@@ -1208,31 +1251,4 @@ const NPC_NAMES: Record<string, { ru: string; en: string }> = {
   van: { ru: 'Ван', en: 'Van' },
   noah: { ru: 'Ноа', en: 'Noah' },
   dawn: { ru: 'Дон', en: 'Dawn' },
-};
-
-const CHAR_LOOKS: Record<string, ConstructorParameters<typeof Character>[0]> = {
-  kai: {
-    skin: '#f0c9a4', hair: '#2b2330', hairStyle: 'short', top: '#31507a', bottom: '#2b3346',
-    shoes: '#eee9e1', accent: '#e9e4da', accessory: 'camera', height: 1.74,
-  },
-  chips: {
-    skin: '#8b5a3c', hair: '#1f1a1c', hairStyle: 'long', top: '#f4f6f8', bottom: '#22405f',
-    shoes: '#f6f6f6', accent: '#38d6c2', height: 1.87, build: 1.05, hairHighlight: '#2b2426',
-  },
-  mimi: {
-    skin: '#f6d6b6', hair: '#c96d8c', hairStyle: 'bob', top: '#ffb3c8', bottom: '#3a3f55',
-    shoes: '#2c2c34', accent: '#ffe6ee', skirt: true, accessory: 'camera', height: 1.62,
-  },
-  van: {
-    skin: '#eccfae', hair: '#d9c9a0', hairStyle: 'spiky', top: '#3b4a63', bottom: '#22293a',
-    shoes: '#d8d8dc', accent: '#8fa3bd', height: 1.9, build: 1.04,
-  },
-  noah: {
-    skin: '#e6b98c', hair: '#5a3a22', hairStyle: 'short', top: '#4b7f5a', bottom: '#2e3648',
-    shoes: '#e2ded4', accent: '#cfe8d4', height: 1.78,
-  },
-  dawn: {
-    skin: '#c98d63', hair: '#2f2a33', hairStyle: 'wavy', top: '#e8c96a', bottom: '#4a3f55',
-    shoes: '#f0ece0', accent: '#fff0bf', skirt: true, height: 1.66, accessory: 'headphones',
-  },
 };

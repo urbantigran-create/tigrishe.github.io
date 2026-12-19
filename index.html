@@ -11075,5 +11075,22 @@ window.addEventListener('keydown',e=>{
   }
 });
 </script>
+
+<!-- Rebound of the Heart — 3D fan game -->
+<a id="rebound-badge" href="./rebound.html" title="Rebound of the Heart — 3D fan game"
+   style="position:fixed;left:14px;bottom:14px;z-index:2147483000;display:flex;align-items:center;gap:8px;
+          padding:9px 14px;border-radius:999px;text-decoration:none;font:600 13px/1 -apple-system,system-ui,sans-serif;
+          color:#10131a;background:linear-gradient(135deg,#ffd9e4,#8fe7dd);box-shadow:0 8px 26px rgba(0,0,0,.35);
+          border:1px solid rgba(255,255,255,.55);backdrop-filter:blur(6px);transition:transform .18s ease">
+  <span style="font-size:15px">🏀</span> Rebound of the Heart
+</a>
+<script>
+  (function () {
+    var b = document.getElementById('rebound-badge');
+    if (!b) return;
+    b.addEventListener('mouseenter', function () { b.style.transform = 'translateY(-2px) scale(1.03)'; });
+    b.addEventListener('mouseleave', function () { b.style.transform = 'none'; });
+  })();
+</script>
 </body>
 </html>
