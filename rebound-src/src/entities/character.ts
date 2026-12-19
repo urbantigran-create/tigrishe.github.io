@@ -45,6 +45,10 @@ export interface CharacterOptions {
   pants?: boolean;
   bareLegs?: boolean;
   cap?: string;
+  /** Fabric band across the brow, like Chips wears in the comic. */
+  headband?: string;
+  /** Hair ornament tucked behind the ear, like Noah's hibiscus. */
+  flower?: string;
   capBrim?: string;
   goggles?: boolean;
   bandaid?: boolean;
@@ -792,6 +796,40 @@ export class Character {
     // thin flyaway strands for silhouette interest
     lock([[0.9, 1.15, 1.0], [1.25, 1.3, 1.02], [1.5, 1.12, 1.0]], 0.03, 0.002, shadeM, 0.01);
     lock([[-0.9, 1.15, 1.0], [-1.25, 1.3, 1.02], [-1.5, 1.12, 1.0]], 0.03, 0.002, shadeM, 0.01);
+
+    // Chips wears a fabric band across the brow — one torus, clearly readable
+    if (o.headband) {
+      const band = new THREE.Mesh(
+        new THREE.TorusGeometry(HEAD_R * 1.02, HEAD_R * 0.085, 10, 40),
+        toon(o.headband),
+      );
+      band.rotation.x = Math.PI / 2.06;
+      band.position.copy(this.hp(Math.PI, 0.42, 1.02));
+      band.scale.set(1, 1, 0.72);
+      target.add(band);
+    }
+
+    // Noah's hibiscus, tucked above the ear on his left
+    if (o.flower) {
+      // unlit so the bloom keeps its colour from every angle
+      const petalM = flat(o.flower, { doubleSide: true });
+      const coreM = flat('#f2b23c');
+      const bloom = new THREE.Group();
+      for (let i = 0; i < 5; i++) {
+        const petal = new THREE.Mesh(new THREE.SphereGeometry(HEAD_R * 0.19, 12, 8), petalM);
+        petal.scale.set(1, 0.34, 0.78);
+        const a = (i / 5) * Math.PI * 2;
+        petal.position.set(Math.cos(a) * HEAD_R * 0.17, Math.sin(a) * HEAD_R * 0.17, 0);
+        petal.rotation.z = a;
+        bloom.add(petal);
+      }
+      const core = new THREE.Mesh(new THREE.SphereGeometry(HEAD_R * 0.075, 10, 8), coreM);
+      bloom.add(core);
+      bloom.position.copy(this.hp(-1.30, 0.78, 1.10));
+      bloom.rotation.set(0.25, -1.15, 0.2);
+      bloom.scale.setScalar(1.15);
+      target.add(bloom);
+    }
   }
 
   private buildExtras() {

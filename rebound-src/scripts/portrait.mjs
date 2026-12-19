@@ -26,6 +26,8 @@ const cdp = arg('cdp', 'http://127.0.0.1:9401');
 const url = arg('url', 'http://localhost:5180/');
 const out = arg('out', 'portraits');
 const prefix = arg('char', 'player');
+// shoot a nearby NPC instead of the player (e.g. --npc noah to check his hair)
+const npcId = arg('npc', '');
 const dist = Number(arg('dist', '1.45'));
 const camHeight = Number(arg('height', '1.48'));
 const lookHeight = Number(arg('look', '1.42'));
@@ -68,6 +70,17 @@ for (let i = 0; i < 18; i += 1) {
   await page.waitForTimeout(500);
 }
 
+const npcOk = npcId
+  ? await page.evaluate((id) => {
+      const g = window.__game;
+      const npc = g.npcs?.get?.(id);
+      if (!npc) return false;
+      g.__npcTarget = npc;
+      return true;
+    }, npcId)
+  : null;
+if (npcId && !npcOk) console.log(`  нет NPC «${npcId}» в этой сцене`);
+
 const ready = await page.evaluate(([d, ch, lh]) => {
   const g = window.__game;
   document.getElementById('ui')?.style.setProperty('display', 'none');
@@ -75,7 +88,7 @@ const ready = await page.evaluate(([d, ch, lh]) => {
   const cam = g.rig.camera;
   g.__shot = { angle: 0, dist: d, camH: ch, lookH: lh };
   g.rig.update = () => {
-    const p = g.player.pos;
+    const p = g.__npcTarget ? g.__npcTarget.home : g.player.pos;
     const s = g.__shot;
     cam.position.set(
       p.x + Math.sin(s.angle) * s.dist,

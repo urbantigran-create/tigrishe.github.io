@@ -27,7 +27,7 @@ export const CHAR_LOOKS: Record<string, CharacterOptions> = {
     freckles: true,
     accent: '#8c9a5c', outfit: 'jacket', sleeve: 'long', pants: true, boots: false,
     headphones: 'neck', eye: '#d3a34a', eyeDark: '#6d4d18', lash: '#2b2018',
-    mouth: '#7e3f4c', blush: '#e08a86',
+    mouth: '#7e3f4c', blush: '#e08a86', headband: '#2f8f97',
     height: 1.87, build: 1.05,
   },
   // Mimi Rose — pink bob, green eyes, cream blouse, pink skirt.
@@ -49,9 +49,10 @@ export const CHAR_LOOKS: Record<string, CharacterOptions> = {
   // Noah Collins — silver hair, headphones, red smiley tee, grey shorts.
   noah: {
     skin: '#f1d3b4', hair: '#eef0f5', hairShade: '#b9bfd0', hairHighlight: '#fbfcff',
-    hairStyle: 'short', top: '#c8433f', accent: '#f2b3ae', bottom: '#6e6b74', shoes: '#cc3b3b',
+    // canon: long white hair — the boy Kai spots on the court
+    hairStyle: 'long', top: '#c8433f', accent: '#f2b3ae', bottom: '#6e6b74', shoes: '#cc3b3b',
     sole: '#f4efe6', outfit: 'tee', sleeve: 'short', shorts: true, bareLegs: true,
-    socks: '#f4f1ea', print: 'smiley', headphones: 'head', lash: '#5b5a66',
+    socks: '#f4f1ea', print: 'smiley', headphones: 'head', flower: '#d4372f', lash: '#5b5a66',
     eye: '#7fb7d8', eyeDark: '#2f5b78', height: 1.78,
   },
   // Dawn Miller — afro, round glasses, yellow knit over a white shirt, jeans.
