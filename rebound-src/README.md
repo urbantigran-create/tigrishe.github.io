@@ -389,3 +389,54 @@ npm run body              # вся каста: 3 ракурса каждому +
 
 Экспорт лежит в `preview/models/body-<имя>.glb` (папка в `.gitignore`): в игру их подключаем
 следующим шагом — вместе с одеждой и скелетом.
+
+## Что вообще можно скачать в этой песочнице
+
+Проверено вручную, а не на веру.
+
+| Источник | Статус | Что даёт |
+| --- | --- | --- |
+| `pypi.org` | работает | `bpy` (Blender 5.0.1 как модуль), `numpy`, `scipy`, `scikit-image` (marching cubes), `trimesh` |
+| `registry.npmjs.org` | работает | `three`, `@sparticuz/chromium` (headless Chromium с WebGL2 через SwiftShader) |
+| `github.com` + `codeload` | работает | исходники и **git blob API** — можно тянуть отдельные файлы любого репозитория |
+| `objects.githubusercontent.com` | заблокирован | поэтому релизные ассеты (готовые бинарники) не скачать |
+| `apt`, `deb.debian.org` | заблокирован | никаких системных пакетов |
+| `download.blender.org`, CDN Playwright | заблокирован | GUI-блендер и браузеры «из коробки» |
+| GPU | нет | рендер только Cycles CPU, WebGL — SwiftShader (~2 fps) |
+
+Вывод: не хватает не инструментов, а **готовой геометрии**. Поэтому мелкий
+
+```bash
+pip install --break-system-packages trimesh scikit-image scipy
+```
+
+и дальше — самое полезное приобретение:
+
+## CC0-тело MakeHuman через GitHub API
+
+Пакет `makehumancommunity/makehuman` публикует ассеты под **CC0** (см. `LICENSE.ASSETS.md`
+в их репозитории). Через `gh api` качаются отдельные блобы — релизные ссылки для этого не нужны:
+
+```bash
+cd rebound-src
+python3 scripts/blender/mh-fetch.py --base --rig --target macrodetails/caucasian-male-young
+python3 scripts/blender/mh.py --char kai --render preview/mh/out --views 0,40,180
+```
+
+Что приходит:
+
+- `base.obj` — 19 158 вершин, 13 378 граней **тела** (остальное — служебные поверхности
+  `helper-tights`, `helper-skirt`, `helper-eye`, их надо выбрасывать), с UV и группами суставов;
+- `default.mhskel` — скелет на **163 кости** (пальцы, глаза, ключицы) и `default_weights.mhw` —
+  веса скиннинга;
+- **1604 морф-таргета**: рост, мышечная масса, вес, возраст, пол, этнические макродетали, а также
+  нос, подбородок, скулы, глаза, рот, брови, уши, выражения лица.
+
+Таргет — это текстовый файл `index dx dy dz` поверх того же порядка вершин, поэтому персонаж
+собирается сложением: база + вес × таргет. Именно так и работает `scripts/blender/mh.py`.
+Готовые файлы кешируются в `preview/mh/` (папка в `.gitignore`), в git они не попадают.
+
+Грабли, уже собранные на этом пути: OBJ приходит в **Y-up и дециметрах**, таргеты живут в той же
+системе, поэтому применять их нужно **до** поворота в Z-up, иначе тело размазывает по ширине;
+`base.obj` тянется только через `git/blobs/<sha>` (contents API отдаёт пустое тело для файлов
+больше мегабайта); рендер-камера в 85 мм на 4.2 м кадрирует только торс.
