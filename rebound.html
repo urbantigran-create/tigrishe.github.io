@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Rebound of the Heart — 3D fan game</title>
+<meta name="description" content="3D fan game based on the webtoon Rebound of the Heart by octo_pie_ & pokuyaki" />
+<link rel="canonical" href="./rebound/" />
+<link rel="icon" href="./rebound/assets/icon-192.png" />
+<style>
+  html, body { height: 100%; margin: 0; background: radial-gradient(120% 120% at 50% 0%, #1b2440, #070b14 70%);
+    color: #fff; font-family: "Trebuchet MS", system-ui, sans-serif; display: grid; place-items: center; text-align: center; }
+  a { color: #ffb3c8; }
+  .wrap { padding: 24px; max-width: 520px; }
+  .logo { font-family: Georgia, serif; font-size: clamp(34px, 9vw, 52px); letter-spacing: 6px; }
+  .sub { letter-spacing: 7px; text-transform: uppercase; font-size: 12px; color: #ffb3c8; margin: 6px 0 20px; }
+  .btn { display: inline-block; margin-top: 18px; padding: 13px 24px; border-radius: 14px; border: 0; cursor: pointer;
+    background: linear-gradient(180deg, #ff96b4, #ff5f8d); color: #2a0b17; text-decoration: none; font-weight: 700; font-size: 15px; }
+  .btn.ghost { background: transparent; color: #ffd6e0; border: 1px solid rgba(255,255,255,.25); margin-left: 8px; }
+  .status { margin-top: 14px; font-size: 12px; color: #9db0c9; min-height: 16px; }
+  .foot { margin-top: 22px; font-size: 11px; color: #6d80a0; line-height: 1.6; }
+  .bar { width: 220px; height: 4px; border-radius: 4px; background: rgba(255,255,255,.12); margin: 18px auto 0; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #8fe7dd, #ffd9e4); transition: width .25s ease; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="logo">REBOUND</div>
+    <div class="sub">of the heart</div>
+    <div>Готовим 3D-игру…</div>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="status" id="status">очищаем старый кэш</div>
+    <button class="btn" id="go" type="button">Открыть игру</button>
+    <a class="btn ghost" id="fresh" href="./rebound/?fresh=1">Принудительно обновить</a>
+    <div class="foot">Фан-игра по вебтуну octo_pie_ &amp; pokuyaki.<br>Неофициальный некоммерческий проект.</div>
+  </div>
+  <script>
+    (function () {
+      var bar = document.getElementById('bar');
+      var status = document.getElementById('status');
+      var go = document.getElementById('go');
+      var target = './rebound/?v=' + Date.now().toString(36);
+
+      function set(p, text) {
+        bar.style.width = p + '%';
+        if (text) status.textContent = text;
+      }
+
+      async function clean() {
+        set(15, 'проверяем service worker');
+        try {
+          if ('serviceWorker' in navigator) {
+            var regs = await navigator.serviceWorker.getRegistrations();
+            set(45, 'снимаем старую версию (' + regs.length + ')');
+            await Promise.all(regs.map(function (r) { return r.unregister(); }));
+          }
+        } catch (e) { /* ignore */ }
+        try {
+          if ('caches' in window) {
+            var keys = await caches.keys();
+            set(75, 'чистим кэш (' + keys.length + ')');
+            await Promise.all(keys.map(function (k) { return caches.delete(k); }));
+          }
+        } catch (e) { /* ignore */ }
+        set(100, 'запускаем');
+      }
+
+      go.addEventListener('click', function () { location.replace(target); });
+
+      clean().then(function () {
+        setTimeout(function () { location.replace(target); }, 320);
+      });
+    })();
+  </script>
+</body>
+</html>

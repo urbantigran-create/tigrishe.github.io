@@ -1,0 +1,8 @@
+node_modules/
+.vite/
+dist/
+*.log
+.DS_Store
+rebound-src/.vite/
+preview/
+image-search/
