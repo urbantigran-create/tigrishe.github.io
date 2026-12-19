@@ -21,7 +21,9 @@
     "blender": "scripts/blender/blender",
     "assets:audit": "node scripts/assets-audit.mjs",
     "browser": "node scripts/local-browser.mjs",
-    "portrait": "node scripts/portrait.mjs"
+    "portrait": "node scripts/portrait.mjs",
+    "body": "python3 scripts/blender/body.py --all --render preview/body --glb preview/models",
+    "body:one": "python3 scripts/blender/body.py --char kai --render preview/body --closeup"
   },
   "dependencies": {
     "three": "0.187.0"
