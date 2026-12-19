@@ -1,0 +1,64 @@
+{
+  "generatedFor": "public/assets/vo",
+  "required": 32,
+  "langs": {
+    "ru": {
+      "files": 10,
+      "present": 10,
+      "missing": [
+        "c1_after_1",
+        "c1_after_3",
+        "c1_after_4",
+        "c1_ball_3",
+        "c1_notice_2",
+        "c2_after_1",
+        "c2_hall_1",
+        "c2_hall_2",
+        "c2_mimi_1",
+        "c2_mimi_2",
+        "c3_final_1",
+        "c3_final_2",
+        "c3_final_3",
+        "c3_roof_1",
+        "c3_roof_2",
+        "c3_roof_3",
+        "c3_roof_4",
+        "c3_talk_1",
+        "c3_talk_2",
+        "c3_talk_3",
+        "c3_talk_4",
+        "c3_talk_5"
+      ],
+      "orphan": []
+    },
+    "en": {
+      "files": 10,
+      "present": 10,
+      "missing": [
+        "c1_after_1",
+        "c1_after_3",
+        "c1_after_4",
+        "c1_ball_3",
+        "c1_notice_2",
+        "c2_after_1",
+        "c2_hall_1",
+        "c2_hall_2",
+        "c2_mimi_1",
+        "c2_mimi_2",
+        "c3_final_1",
+        "c3_final_2",
+        "c3_final_3",
+        "c3_roof_1",
+        "c3_roof_2",
+        "c3_roof_3",
+        "c3_roof_4",
+        "c3_talk_1",
+        "c3_talk_2",
+        "c3_talk_3",
+        "c3_talk_4",
+        "c3_talk_5"
+      ],
+      "orphan": []
+    }
+  }
+}
