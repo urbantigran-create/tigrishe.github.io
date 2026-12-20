@@ -13,8 +13,10 @@ on:
         type: choice
         options: [all, webgl, linux, windows]
         default: all
+  # Намеренно без branches: workflow на не-default-ветке нельзя запустить
+  # через dispatch (GitHub ищет его только в main), зато push срабатывает
+  # в любой ветке — так сборку видно ещё до мержа.
   push:
-    branches: [main]
     paths:
       - 'unity/**'
       - '.github/workflows/unity.yml'
