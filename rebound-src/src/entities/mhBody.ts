@@ -39,19 +39,51 @@ const WORLD_Z = new THREE.Vector3(0, 0, 1); // разведение в стор�
 const loader = new GLTFLoader();
 const cache = new Map<string, Promise<THREE.Group>>();
 
+/**
+ * Очередь загрузки тел: не больше двух GLB одновременно.
+ *
+ * Игра создаёт всех персонажей сразу, и раньше это означало 13 параллельных
+ * запросов на ~800 КБ каждый плюс столько же синхронных разборов GLTF — на
+ * телефоне такой старт виден как «замерло на секунду и дёргается». Очередь
+ * размазывает и сеть, и разбор по времени, а приоритет отдаётся тому, кто
+ * попросил первым (игрок просит первым, поэтому его тело приходит сразу).
+ */
+const MAX_INFLIGHT = 2;
+let inflight = 0;
+const waiters: (() => void)[] = [];
+
+function acquire(): Promise<void> {
+  if (inflight < MAX_INFLIGHT) {
+    inflight++;
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => waiters.push(() => { inflight++; resolve(); }));
+}
+
+function release() {
+  inflight--;
+  const next = waiters.shift();
+  if (next) next();
+}
+
 /** Загрузка GLB с кэшем: один файл — одна геометрия на всех клонов в сцене. */
 export function loadBodyScene(id: BodyId | string, url?: string): Promise<THREE.Group> {
   const key = url ?? id;
   let hit = cache.get(key);
   if (!hit) {
-    hit = new Promise<THREE.Group>((resolve, reject) => {
-      loader.load(
-        url ?? `models/mh/${id}.glb`,
-        (gltf) => resolve(gltf.scene),
-        undefined,
-        (err) => reject(new Error(`не удалось загрузить тело ${id}: ${String(err)}`)),
-      );
-    });
+    hit = acquire()
+      .then(
+        () =>
+          new Promise<THREE.Group>((resolve, reject) => {
+            loader.load(
+              url ?? `models/mh/${id}.glb`,
+              (gltf) => resolve(gltf.scene),
+              undefined,
+              (err) => reject(new Error(`не удалось загрузить тело ${id}: ${String(err)}`)),
+            );
+          }),
+      )
+      .finally(() => release());
     cache.set(key, hit);
   }
   return hit;

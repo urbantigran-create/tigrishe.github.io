@@ -75,10 +75,67 @@ export class World {
     // Последним шагом — слить статику по материалам. Делается именно здесь:
     // до этого момента всё ещё двигают и настраивают по мешам.
     this.batch = batchStatic(this.root);
+    this.optimizeLights(8);
+  }
+
+  /**
+   * Пул точечных источников.
+   *
+   * Уровень расставлял 29 point-light'ов (фонари на улице, лампы в холле и
+   * комнатах). В forward-рендере три.js это цикл на каждый пиксель каждого
+   * материала — на телефоне дороже всей геометрии уровня. Пул из восьми ламп,
+   * которые каждый кадр переезжают к ближайшим фонарям, даёт ту же картинку
+   * рядом с игроком и постоянное число источников в шейдере (без пересборки
+   * программ при въезде в новый квартал).
+   */
+  private optimizeLights(max: number) {
+    const found: THREE.PointLight[] = [];
+    this.root.traverse((o) => {
+      if ((o as unknown as { isPointLight?: boolean }).isPointLight) found.push(o as THREE.PointLight);
+    });
+    if (found.length <= max) return;
+    this.root.updateMatrixWorld(true);
+    for (const l of found) {
+      this.lightAnchors.push({ pos: l.getWorldPosition(new THREE.Vector3()), light: l });
+      l.removeFromParent();
+    }
+    for (let i = 0; i < max; i++) {
+      const p = new THREE.PointLight(0xffffff, 0, 1, 2);
+      p.castShadow = false;
+      this.lightPool.push(p);
+      this.root.add(p);
+    }
+    this.updateLights(new THREE.Vector3(0, 1.7, 24));
+  }
+
+  /** Расставить пул по ближайшим фонарям. Вызывается каждый кадр. */
+  private updateLights(at: THREE.Vector3) {
+    if (!this.lightPool.length) return;
+    const near = this.lightAnchors
+      .map((a) => ({ a, d: a.pos.distanceToSquared(at) }))
+      .sort((x, y) => x.d - y.d)
+      .slice(0, this.lightPool.length);
+    for (let i = 0; i < this.lightPool.length; i++) {
+      const p = this.lightPool[i];
+      const hit = near[i];
+      if (!hit) { p.intensity = 0; continue; }
+      p.position.copy(hit.a.pos);
+      p.color.copy(hit.a.light.color);
+      p.intensity = hit.a.light.intensity;
+      p.distance = hit.a.light.distance;
+    }
+  }
+
+  /** Источники, пережившие пул (для аудита): сколько ламп и сколько в кадре. */
+  get lightStats() {
+    return { anchors: this.lightAnchors.length, pool: this.lightPool.length };
   }
 
   /** Результат статической батчировки (для проб и аудита). */
   batch!: BatchStats;
+  /** Сколько точечных источников света было до переезда на пул. */
+  lightAnchors: { pos: THREE.Vector3; light: THREE.PointLight }[] = [];
+  private lightPool: THREE.PointLight[] = [];
 
   // ── helpers ────────────────────────────────────────────
   private addColliderBox(x1: number, z1: number, x2: number, z2: number) {
@@ -1023,6 +1080,7 @@ export class World {
       if (this.scene) this.scene.fog = null;
       this.lampMats.forEach(m => { m.emissiveIntensity = 0.15; });
       this.hallLights.forEach(l => { l.intensity = 1.4; });
+      this.updateLights(new THREE.Vector3());
       this.clouds.forEach(c => { (c.material as THREE.SpriteMaterial).opacity = 0.5; });
     } else {
       u.top.value.set('#20335e');
@@ -1038,6 +1096,7 @@ export class World {
       if (this.scene) this.scene.fog = new THREE.Fog('#e9a479', 40, 190);
       this.lampMats.forEach(m => { m.emissiveIntensity = 1.9; });
       this.hallLights.forEach(l => { l.intensity = 1.0; });
+      this.updateLights(new THREE.Vector3());
       this.clouds.forEach(c => { (c.material as THREE.SpriteMaterial).opacity = 0.75; });
     }
   }
@@ -1046,6 +1105,7 @@ export class World {
 
   update(dt: number, cameraPos: THREE.Vector3) {
     this.time += dt;
+    this.updateLights(cameraPos);
     // petals
     const pos = this.petalGeo.getAttribute('position') as THREE.BufferAttribute;
     const arr = pos.array as Float32Array;

@@ -50,6 +50,17 @@ root.updateMatrixWorld(true);
 
 const CAM = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 400);
 
+// источники света: каждый point-light — это цикл в шейдере у КАЖДОГО материала
+const lightCount = { point: 0, spot: 0, dir: 0, hemi: 0, shadow: 0 };
+root.traverse((o) => {
+  const any = o as unknown as { isPointLight?: boolean; isSpotLight?: boolean; isDirectionalLight?: boolean; isHemisphereLight?: boolean; castShadow?: boolean };
+  if (any.isPointLight) lightCount.point++;
+  else if (any.isSpotLight) lightCount.spot++;
+  else if (any.isDirectionalLight) lightCount.dir++;
+  else if (any.isHemisphereLight) lightCount.hemi++;
+  if (any.castShadow && (any.isPointLight || any.isSpotLight || any.isDirectionalLight)) lightCount.shadow++;
+});
+
 let triTotal = 0;
 let drawTotal = 0;
 let texBytes = 0;
@@ -132,6 +143,12 @@ if (json) {
   const avgNpc = rows.reduce((a, r) => a + r.npcs, 0) / rows.length;
   console.log(`\n  в среднем: уровень ${avgTris} тр / ${avgDraws} draw, плюс ${avgNpc.toFixed(1)} NPC`);
   console.log(`  средний кадр ≈ ${Math.round(avgTris + avgNpc * perCharTri)} тр · ${avgDraws + Math.round(avgNpc * perCharDraw)} draw-call'ов`);
+  console.log(`\nСвет: point ${lightCount.point}, spot ${lightCount.spot}, dir ${lightCount.dir}, hemi ${lightCount.hemi} · с тенями: ${lightCount.shadow}`);
+  if (lightCount.point > 8) {
+    console.log(`  ⚠ ${lightCount.point} точечных источников — в шейдере это цикл на каждый пиксель каждого материала.`);
+    console.log('    Дешёвое лечение: пул из 6–8 ламп, которые переезжают к ближайшим фонарям (число источников');
+    console.log('    в шейдере неизменно, поэтому нет пересборки программ), либо запечённый свет в текстуры.');
+  }
   console.log(`\nТекстуры в памяти уровня: ${texSeen.size} шт, ${(texBytes / 1048576).toFixed(1)} МБ`);
   console.log('  (+ атласы лиц: у каждого персонажа свой canvas 512² ≈ 1 МБ → 14 МБ на весь каст)');
   const budget = 300_000;

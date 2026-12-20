@@ -48,6 +48,27 @@ const inside = (x: number, z: number, pad: number) => {
 check('city ground was built', world.landmarks.city !== undefined);
 check('colliders were generated', world.colliders.length > 60, `${world.colliders.length} colliders`);
 
+// ── свет ─────────────────────────────────────────────────────────────────
+// Уровень расставлял 29 point-light'ов; пул из 8 переезжает к ближайшим фонарям.
+let pointLights = 0;
+world.root.traverse((o) => {
+  if ((o as unknown as { isPointLight?: boolean }).isPointLight) pointLights++;
+});
+check('свет живёт в пуле, а не 29 лампами', pointLights <= 8, `${pointLights} источников, якорей ${world.lightAnchors.length}`);
+check('якоря фонарей сохранены', world.lightAnchors.length >= 20, `${world.lightAnchors.length}`);
+
+// у фонаря на улице пул должен давать свет в этой точке
+const lamp = world.lightAnchors.find((a) => a.pos.y > 4.5);
+if (lamp) {
+  world.update(1 / 60, lamp.pos.clone().add(new THREE.Vector3(0, -1.6, 0)));
+  let lit = 0;
+  world.root.traverse((o) => {
+    const l = o as unknown as { isPointLight?: boolean; intensity?: number };
+    if (l.isPointLight && (l.intensity ?? 0) > 0.05) lit++;
+  });
+  check('рядом с фонарём горит хотя бы один источник пула', lit > 0, `${lit} из ${pointLights}`);
+}
+
 // ── 2. every door / exit has a spot ───────────────────────────────────────
 const required = [
   'cityGate', 'cityBack', 'busStop', 'cityCenter', 'parkFountain',
