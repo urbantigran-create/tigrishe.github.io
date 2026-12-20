@@ -497,7 +497,7 @@ export class Character {
 
     if (o.plaid) {
       const plaidTex = teePrint('plaid', o.accent);
-      const shirtTexture = toon(o.accent, { map: plaidTex });
+      const shirtTexture = toon('#ffffff', { map: plaidTex });
       const over = new THREE.Mesh(new THREE.CylinderGeometry(0.152, 0.118, 0.3, 16, 1, true), shirtTexture);
       over.scale.z = 0.72;
       over.position.y = 0.245;

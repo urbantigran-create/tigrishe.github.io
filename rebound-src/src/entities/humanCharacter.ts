@@ -299,7 +299,7 @@ export class HumanCharacter {
     const outer = o.outfit === 'jacket' || o.outfit === 'cardigan' || o.plaid;
     if (outer) {
       const outerMat = o.plaid
-        ? toon(o.accent ?? o.top, { doubleSide: true, map: this.plaidTexture(o.accent ?? '#c96a33') })
+        ? toon('#ffffff', { doubleSide: true, map: this.plaidTexture(o.accent ?? '#c96a33') })
         : toon(o.accent ?? o.top, { doubleSide: true });
       const sleeveLong = o.sleeve === 'long';
       add(

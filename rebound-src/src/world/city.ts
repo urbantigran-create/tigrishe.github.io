@@ -231,7 +231,7 @@ export function buildCity(world: World): void {
     const tex = facade(b.base, b.glass, 5, Math.max(3, Math.round(b.h / 2.4)));
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    const body = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), toon(b.base, { map: tex }));
+    const body = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), toon('#ffffff', { map: tex }));
     body.position.set(b.x, b.h / 2, b.z);
     body.castShadow = true;
     body.receiveShadow = true;
@@ -333,7 +333,7 @@ export function buildCity(world: World): void {
   // ── the Jackson & Han houses ──────────────────────────────────────────
   const house = (spec: { id: string; x: number; z: number; wall: string; roof: string; door: string; label: { ru: string; en: string }; spot: string }) => {
     const { x, z } = spec;
-    const body = new THREE.Mesh(new THREE.BoxGeometry(13, 6.4, 11), toon(spec.wall, { map: facade(spec.wall, '#a8c6d8', 4, 3) }));
+    const body = new THREE.Mesh(new THREE.BoxGeometry(13, 6.4, 11), toon('#ffffff', { map: facade(spec.wall, '#a8c6d8', 4, 3) }));
     body.position.set(x, 3.2, z);
     body.castShadow = true;
     add(body);

@@ -324,9 +324,12 @@ function rasterize(tris: Tri[], w: number, h: number, pre?: Raster): Raster {
             depth[idx] = z;
             continue;
           }
-          color[idx * 4] = tex.data[ti] * sh;
-          color[idx * 4 + 1] = tex.data[ti + 1] * sh;
-          color[idx * 4 + 2] = tex.data[ti + 2] * sh;
+          // как в three.js: карта умножается на цвет материала (в игре пряди
+          // волос — белая текстура на цветном материале, поэтому без этого
+          // умножения все причёски выходили седыми)
+          color[idx * 4] = tex.data[ti] * sh * t.color[0];
+          color[idx * 4 + 1] = tex.data[ti + 1] * sh * t.color[1];
+          color[idx * 4 + 2] = tex.data[ti + 2] * sh * t.color[2];
         } else {
           color[idx * 4] = t.color[0] * sh * 255;
           color[idx * 4 + 1] = t.color[1] * sh * 255;

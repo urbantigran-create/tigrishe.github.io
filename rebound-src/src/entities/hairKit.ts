@@ -36,6 +36,7 @@ export interface HeadShape {
 
 const TAU = Math.PI * 2;
 
+
 /**
  * Слить меши группы по материалам. Причёска собирается из десятков мелких
  * деталей (оболочка, клинья, локоны, шипы) — по отдельности это 20–30
@@ -44,7 +45,7 @@ const TAU = Math.PI * 2;
 function mergeByMaterial(group: THREE.Group): THREE.Group {
   const out = new THREE.Group();
   out.name = group.name;
-  const byMat = new Map<THREE.Material, { pos: number[]; nrm: number[]; idx: number[] }>();
+  const byMat = new Map<THREE.Material, { pos: number[]; nrm: number[]; uv: number[]; idx: number[] }>();
   group.updateMatrixWorld(true);
   group.traverse((obj) => {
     const m = obj as THREE.Mesh;
@@ -54,12 +55,16 @@ function mergeByMaterial(group: THREE.Group): THREE.Group {
     geo.applyMatrix4(m.matrixWorld);
     const pos = geo.getAttribute('position');
     const nrm = geo.getAttribute('normal');
+    const uv = geo.getAttribute('uv');
     if (!pos) return;
-    const bucket = byMat.get(mat) ?? { pos: [], nrm: [], idx: [] };
+    const bucket = byMat.get(mat) ?? { pos: [], nrm: [], uv: [], idx: [] };
     const base = bucket.pos.length / 3;
     for (let i = 0; i < pos.count; i++) {
       bucket.pos.push(pos.getX(i), pos.getY(i), pos.getZ(i));
       if (nrm) bucket.nrm.push(nrm.getX(i), nrm.getY(i), nrm.getZ(i));
+      // UV нужны: пряди рисуются текстурой, а не геометрией
+      if (uv) bucket.uv.push(uv.getX(i), uv.getY(i));
+      else bucket.uv.push(0, 0);
     }
     const index = geo.index;
     if (index) for (let i = 0; i < index.count; i++) bucket.idx.push(base + index.getX(i));
@@ -71,6 +76,7 @@ function mergeByMaterial(group: THREE.Group): THREE.Group {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
     if (b.nrm.length) geo.setAttribute('normal', new THREE.Float32BufferAttribute(b.nrm, 3));
+    if (b.uv.length) geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
     geo.setIndex(b.idx);
     geo.computeBoundingSphere();
     const mesh = new THREE.Mesh(geo, mat);
@@ -130,6 +136,7 @@ function patch(shape: HeadShape, o: PatchOpts): THREE.BufferGeometry {
   const tipGrow = o.tipGrow ?? 0;
   const pos: number[] = [];
   const idx: number[] = [];
+  const uvs: number[] = [];
   const uc = (o.u0 + o.u1) / 2;
   const uh = (o.u1 - o.u0) / 2;
   for (let i = 0; i <= segV; i++) {
@@ -141,6 +148,9 @@ function patch(shape: HeadShape, o: PatchOpts): THREE.BufferGeometry {
       const u = uc - half + (2 * half * j) / segU;
       const p = onShell(shape, u, v, push);
       pos.push(p.x, p.y, p.z);
+      // по u — «вдоль» причёски, поэтому повторов текстуры тем больше, чем
+      // шире патч: плотность прядей не зависит от размера детали
+      uvs.push((j / segU) * Math.max(1, Math.abs(o.u1 - o.u0) / 0.09), t);
     }
   }
   const row = segU + 1;
@@ -155,6 +165,7 @@ function patch(shape: HeadShape, o: PatchOpts): THREE.BufferGeometry {
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setIndex(idx);
   geo.computeVertexNormals();
   return geo;
