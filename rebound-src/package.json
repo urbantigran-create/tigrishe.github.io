@@ -34,7 +34,8 @@
     "mh:lineup": "python3 scripts/blender/mh.py --all --lineup preview/mh/cast-lineup.png --samples 30 --res 2100",
     "verify": "bash scripts/verify.sh",
     "budget": "tsx scripts/frame-budget.ts",
-    "i18n": "tsx scripts/i18n-audit.ts"
+    "i18n": "tsx scripts/i18n-audit.ts",
+    "content": "tsx scripts/content-audit.ts"
   },
   "dependencies": {
     "three": "0.187.0"

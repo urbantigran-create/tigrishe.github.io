@@ -36,6 +36,9 @@ npx tsx scripts/mh-probe.ts
 step 'словари ru/en'
 npx tsx scripts/i18n-audit.ts
 
+step 'содержание: диалоги, переходы, озвучка'
+npx tsx scripts/content-audit.ts
+
 step 'бюджет кадра'
 npx tsx scripts/frame-budget.ts
 

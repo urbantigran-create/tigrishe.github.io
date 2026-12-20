@@ -55,6 +55,9 @@ jobs:
       - name: Словари ru/en
         run: npx tsx scripts/i18n-audit.ts
 
+      - name: Содержание (диалоги, переходы, озвучка)
+        run: npx tsx scripts/content-audit.ts
+
       - name: Бюджет кадра
         run: npx tsx scripts/frame-budget.ts
 
