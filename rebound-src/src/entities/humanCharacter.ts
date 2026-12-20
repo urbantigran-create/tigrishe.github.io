@@ -102,7 +102,17 @@ export class HumanCharacter {
   private id: string;
   private face: FaceAtlas;
   private faceMesh: THREE.Mesh | null = null;
-  private faceCache = new Map<string, THREE.CanvasTexture>();
+  /**
+   * Одна текстура лица на персонажа, которую перерисовываем на месте.
+   *
+   * Раньше на каждое сочетание «эмоция × моргание × рот» создавался свой
+   * canvas 512² и своя текстура: до 36 штук на человека, то есть до 36 МБ
+   * видеопамяти на одного и до полугигабайта на каст, если все эмоции
+   * покрутятся в диалогах. Теперь холст один, содержимое обновляется.
+   */
+  private faceCanvas: HTMLCanvasElement | null = null;
+  private faceTexture: THREE.CanvasTexture | null = null;
+  private faceKey = '';
   private mouthShape: MouthShape = 'closed';
   private mouthTimer = 0;
   private talkT = 0;
@@ -592,14 +602,24 @@ export class HumanCharacter {
    */
   private faceTex(emotion: Emotion, blink: boolean, mouth: MouthShape): THREE.CanvasTexture {
     const key = `${emotion}|${blink ? 1 : 0}|${mouth}`;
-    const hit = this.faceCache.get(key);
-    if (hit) return hit;
+    if (!this.faceCanvas) {
+      this.faceCanvas = document.createElement('canvas');
+      this.faceCanvas.width = 512;
+      this.faceCanvas.height = 512;
+      const tex = new THREE.CanvasTexture(this.faceCanvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = false;
+      this.faceTexture = tex;
+    }
+    const tex = this.faceTexture!;
+    if (key === this.faceKey) return tex;
+    this.faceKey = key;
+
     const base = this.face.texture(emotion, blink).image as CanvasImageSource;
     const lips = this.face.mouth(mouth).image as CanvasImageSource;
-    const canvas = document.createElement('canvas');
-    canvas.width = 512;
-    canvas.height = 512;
-    const ctx = canvas.getContext('2d')!;
+    const ctx = this.faceCanvas.getContext('2d')!;
     ctx.clearRect(0, 0, 512, 512);
     // глаза в атласе нарисованы «аниме»-крупными; на реальном черепе это
     // выглядит как глаза по всему лицу, поэтому ужимаем спрайт к линии глаз
@@ -618,12 +638,7 @@ export class HumanCharacter {
     const w = 250;
     const h = 125;
     ctx.drawImage(lips, 256 - w / 2, 424 - h / 2, w, h);
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.minFilter = THREE.LinearFilter;
-    tex.magFilter = THREE.LinearFilter;
-    tex.generateMipmaps = false;
-    this.faceCache.set(key, tex);
+    tex.needsUpdate = true;
     return tex;
   }
 
@@ -965,6 +980,9 @@ export class HumanCharacter {
   dispose() {
     this.group.removeFromParent();
     this.face.dispose();
+    this.faceTexture?.dispose();
+    this.faceTexture = null;
+    this.faceCanvas = null;
   }
 }
 

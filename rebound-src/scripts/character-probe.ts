@@ -128,7 +128,36 @@ for (const id of Object.keys(CHAR_LOOKS)) {
     if (bad) problems.push(`UV лица вне [0,1] у ${bad} вершин`);
   }
 
-  // одежда должна ехать вместе с телом: сравниваем позу покоя и шаг
+  // одна текстура лица на персонажа: смена эмоции/моргания/рта не должна
+  // плодить новые canvas'ы (раньше их набегало до 36 штук по 1 МБ)
+  if (face) {
+    const maps = new Set<THREE.Texture>();
+    char.group.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!(m as unknown as { isMesh?: boolean }).isMesh) return;
+      const mat = m.material as THREE.MeshToonMaterial;
+      if (mat?.map) maps.add(mat.map);
+    });
+    const before = maps.size;
+    const faceMap = (face.material as THREE.MeshToonMaterial).map;
+    char.setEmotion('sad');
+    char.setMouth?.('open');
+    char.setEmotion('smile');
+    char.setMouth?.('closed');
+    char.setEmotion('neutral');
+    const after = new Set<THREE.Texture>();
+    char.group.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!(m as unknown as { isMesh?: boolean }).isMesh) return;
+      const mat = m.material as THREE.MeshToonMaterial;
+      if (mat?.map) after.add(mat.map);
+    });
+    if (after.size !== before) problems.push(`текстуры лица плодятся: ${before} → ${after.size}`);
+    if (before > 12) problems.push(`слишком много текстур на персонажа: ${before}`);
+    void faceMap;
+  }
+
+  // одежда должна ехать вместе с телом: сравниваем позиции в покое и на шаге
   if (body && top) {
     char.group.updateMatrixWorld(true);
     const sample = (mesh: THREE.SkinnedMesh) => {
