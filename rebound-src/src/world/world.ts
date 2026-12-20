@@ -3,6 +3,7 @@ import * as T from './textures';
 import { toonGradient } from './textures';
 import type { LString } from '../core/i18n';
 import { buildCity, CITY_SPAWN } from './city';
+import { batchStatic, type BatchStats } from './batch';
 
 export type Collider =
   | { kind: 'box'; x1: number; z1: number; x2: number; z2: number; h?: number }
@@ -71,7 +72,13 @@ export class World {
     this.citySpawn = CITY_SPAWN.clone();
     this.buildPetals();
     this.setMood('day');
+    // Последним шагом — слить статику по материалам. Делается именно здесь:
+    // до этого момента всё ещё двигают и настраивают по мешам.
+    this.batch = batchStatic(this.root);
   }
+
+  /** Результат статической батчировки (для проб и аудита). */
+  batch!: BatchStats;
 
   // ── helpers ────────────────────────────────────────────
   private addColliderBox(x1: number, z1: number, x2: number, z2: number) {

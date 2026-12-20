@@ -63,6 +63,8 @@ export interface CharacterOptions {
   blush?: string;
   bow?: string;
   headphones?: 'head' | 'neck';
+  /** цвет браслетов на запястьях (по канону у Noah) */
+  bracelets?: string;
   fannyPack?: string;
   bag?: string;
   drink?: string;

@@ -174,6 +174,7 @@ export function addOutline(mesh: THREE.Mesh, thickness = 0.03) {
   o.receiveShadow = false;
   o.renderOrder = -1;
   o.matrixAutoUpdate = false;
+  o.userData.outline = true; // по этому флагу дальние LOD'ы гасят обводку
   mesh.add(o);
   return o;
 }

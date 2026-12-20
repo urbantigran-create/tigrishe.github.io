@@ -31,7 +31,10 @@
     "mh:bake": "node scripts/mh-bake.mjs",
     "mh:probe": "tsx scripts/mh-probe.ts --markdown docs/MH-RIG.md",
     "mh:body": "tsx scripts/body-probe.ts",
-    "mh:lineup": "python3 scripts/blender/mh.py --all --lineup preview/mh/cast-lineup.png --samples 30 --res 2100"
+    "mh:lineup": "python3 scripts/blender/mh.py --all --lineup preview/mh/cast-lineup.png --samples 30 --res 2100",
+    "verify": "bash scripts/verify.sh",
+    "budget": "tsx scripts/frame-budget.ts",
+    "i18n": "tsx scripts/i18n-audit.ts"
   },
   "dependencies": {
     "three": "0.187.0"

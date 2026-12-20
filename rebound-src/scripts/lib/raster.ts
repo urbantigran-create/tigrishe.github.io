@@ -40,7 +40,18 @@ function sampleTex(tex: THREE.Texture | null, u: number, v: number): [number, nu
 
 const toSRGB = (c: number) => Math.round(255 * Math.pow(Math.max(0, Math.min(1, c)), 1 / 2.2));
 
-export function render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, W = 1440, H = 900) {
+export interface RenderOpts {
+  /**
+   * Рисовать «чернила» — линии по разрывам глубины. Это НЕ игровой эффект:
+   * у живых персонажей в игре обводок нет, растеризатор рисует их как
+   * замену контурному hull'у, чтобы линейка читалась. Для честного сравнения
+   * с игрой вызывать с ink: false.
+   */
+  ink?: boolean;
+}
+
+export function render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, W = 1440, H = 900, opts: RenderOpts = {}) {
+  const useInk = opts.ink !== false;
   const color = new Float32Array(W * H * 3);
   const depth = new Float32Array(W * H).fill(Infinity);
 
@@ -204,7 +215,7 @@ export function render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, W = 
         }
       }
       const px = i * 4;
-      if (edge) {
+      if (edge && useInk) {
         img.data[px] = 32; img.data[px + 1] = 26; img.data[px + 2] = 38; img.data[px + 3] = 255;
       } else {
         img.data[px] = toSRGB(color[i * 3]);

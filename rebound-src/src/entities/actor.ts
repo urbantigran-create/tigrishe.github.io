@@ -16,6 +16,11 @@ export interface Actor {
   shootPose: number;
   /** Скиннированное тело готово (для живой модели) — иначе ещё грузится. */
   readonly ready?: boolean;
+  /**
+   * Дальний LOD: погасить контурные обводки (они стоят примерно половину
+   * треугольников персонажа). Живая модель умеет, процедурный запас — нет.
+   */
+  setOutlines?(on: boolean): boolean;
 
   update(dt: number, moving: boolean, speed?: number): void;
   setEmotion(e: Emotion): void;

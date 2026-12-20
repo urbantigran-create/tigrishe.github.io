@@ -76,6 +76,20 @@ export class HumanCharacter {
   readonly height: number;
   shadow: THREE.Mesh;
 
+  /**
+   * Дальний LOD: обводка гасится за 18 м (там её всё равно не видно), сама
+   * модель остаётся. Возвращает true, если состояние поменялось.
+   */
+  setOutlines(on: boolean): boolean {
+    if (this.outlinesOn === on) return false;
+    this.outlinesOn = on;
+    for (const m of this.outlines) m.visible = on;
+    return true;
+  }
+  private outlinesOn = true;
+
+  /** Контурные копии мешей (инвертированный hull) — половина треугольников. */
+  outlines: THREE.Mesh[] = [];
   /** Тело; появляется после загрузки GLB. */
   rig: HumanBody | null = null;
   /** Загрузилось ли живое тело (false — работает запасная процедурная модель). */
@@ -154,6 +168,12 @@ export class HumanCharacter {
       this.buildHair(body);
       this.buildAccessories(body);
       body.pose(0, false, 0);
+      // собираем обводки: на дальних дистанциях они стоят половину кадра,
+      // а всё равно не читаются (это контурные копии мешей)
+      this.outlines = [];
+      this.group.traverse((o) => {
+        if (o.userData?.outline) this.outlines.push(o as THREE.Mesh);
+      });
     } catch (err) {
       // не оставляем игрока без персонажа: собираем старую процедурную модель
       console.warn(`[human] тело ${this.id} не загрузилось, беру процедурный запас`, err instanceof Error ? err.stack : err);
@@ -773,6 +793,35 @@ export class HumanCharacter {
         group.position.set(0, m.shoulderY + h * 0.005, head.cz - head.rz * 0.4);
       }
       put(group);
+    }
+
+    if (o.bracelets) {
+      // Браслеты сажаем на кости запястий: иначе при взмахе рукой кольца
+      // остаются висеть в воздухе. Позиция берётся из самих костей, потому что
+      // boneSpace — это система координат «в метрах тела», а не узел в точке кости.
+      const ringMat = toon(o.bracelets);
+      const bones = body.mesh.skeleton.bones;
+      const find = (n: string) => bones.find((b) => b.name === n);
+      const up = new THREE.Vector3(0, 1, 0);
+      body.mesh.updateMatrixWorld(true);
+      for (const side of ['L', 'R'] as const) {
+        const wrist = find(`wrist${side}`);
+        const fore = find(`lowerarm01${side}`);
+        if (!wrist || !fore) continue;
+        const space = this.boneSpace(body, `wrist${side}`);
+        const w = space.worldToLocal(wrist.getWorldPosition(new THREE.Vector3()));
+        const f = space.worldToLocal(fore.getWorldPosition(new THREE.Vector3()));
+        const dir = new THREE.Vector3().subVectors(w, f).normalize();
+        for (let i = 0; i < 2; i++) {
+          const geo = new THREE.TorusGeometry(m.eyeDist * 0.72, m.eyeDist * 0.07, 8, 18);
+          geo.rotateX(Math.PI / 2);
+          const ring = new THREE.Mesh(geo, ringMat);
+          ring.position.copy(w).addScaledVector(dir, -0.018 - i * 0.03);
+          ring.quaternion.setFromUnitVectors(up, dir);
+          ring.name = 'bracelet';
+          space.add(ring);
+        }
+      }
     }
 
     if (o.accessory === 'camera') {

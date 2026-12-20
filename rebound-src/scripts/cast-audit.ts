@@ -36,6 +36,8 @@ interface Row {
   id: string;
   meshes: string[];
   tris: number;
+  /** из них контурные обводки — их гасит дальний LOD */
+  outlineTris: number;
   verts: number;
   bones: number;
   height: number;
@@ -51,6 +53,8 @@ for (const id of Object.keys(CHAR_LOOKS)) {
 
   let tris = 0;
   let verts = 0;
+  /** сколько из треугольников — контурная обводка (её гасит дальний LOD) */
+  let outlineTris = 0;
   const meshes: string[] = [];
   char.group.traverse((o) => {
     const m = o as THREE.Mesh;
@@ -61,6 +65,7 @@ for (const id of Object.keys(CHAR_LOOKS)) {
     if (!pos) return;
     const count = geo.index ? geo.index.count : pos.count;
     tris += count / 3;
+    if (o.userData?.outline) outlineTris += count / 3;
     verts += pos.count;
     meshes.push(m.name || '(без имени)');
   });
@@ -88,6 +93,7 @@ for (const id of Object.keys(CHAR_LOOKS)) {
     id,
     meshes,
     tris,
+    outlineTris,
     verts,
     bones: char.rig?.mesh.skeleton.bones.length ?? 0,
     height: +(box.max.y - box.min.y).toFixed(3),
@@ -97,6 +103,7 @@ for (const id of Object.keys(CHAR_LOOKS)) {
 }
 
 const totalTris = rows.reduce((a, r) => a + r.tris, 0);
+const totalOutline = rows.reduce((a, r) => a + r.outlineTris, 0);
 const totalDraws = rows.reduce((a, r) => a + r.meshes.length, 0);
 const totalBones = rows.reduce((a, r) => a + r.bones, 0);
 
@@ -115,4 +122,10 @@ if (process.argv.includes('--json')) {
   for (const r of rows) console.log(`${r.id.padEnd(12)} ${r.details.join(' · ') || '—'}`);
   console.log('');
   console.log(`Итого на 14 персонажей: ${totalTris.toLocaleString('ru-RU')} тр · ${totalDraws} draw-call'ов · ${totalBones} костей`);
+  if (totalOutline > 0) {
+    console.log(`  из них обводка: ${Math.round(totalOutline).toLocaleString('ru-RU')} тр (${Math.round((totalOutline / totalTris) * 100)}%) — за 18 м гасится`);
+  } else {
+    console.log('  обводок нет: у живых тел только toon-затенение, hull-копии есть лишь у запасной процедурной модели');
+  }
+  console.log(`  на персонажа в среднем: ${Math.round(totalTris / 14).toLocaleString('ru-RU')} тр, ${Math.round(totalDraws / 14)} draw`);
 }

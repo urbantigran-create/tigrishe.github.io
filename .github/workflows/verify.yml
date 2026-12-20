@@ -1,0 +1,70 @@
+name: verify
+
+# Проверки без браузера и без GPU: jsdom + программный canvas.
+# Сборка сайта в CI не коммитится — если `rebound/` разошёлся с исходниками,
+# шаг «сборка не отстаёт» пишет предупреждение, но не валит PR.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rebound-src
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: rebound-src/package-lock.json
+
+      - name: Зависимости
+        run: npm ci
+
+      - name: Типы
+        run: npx tsc --noEmit
+
+      - name: Смоук мира и персонажей
+        run: npx tsx scripts/smoke.ts
+
+      - name: Интерфейс и три главы (jsdom)
+        run: npx tsx scripts/dom-smoke.ts
+
+      - name: Город
+        run: npx tsx scripts/city-probe.ts
+
+      - name: Камера
+        run: npx tsx scripts/camera-probe.ts
+
+      - name: Персонажи
+        run: npx tsx scripts/character-probe.ts
+
+      - name: Тела MakeHuman
+        run: npx tsx scripts/mh-probe.ts
+
+      - name: Игра глазами игрока
+        run: npx tsx scripts/play-probe.ts
+
+      - name: Словари ru/en
+        run: npx tsx scripts/i18n-audit.ts
+
+      - name: Бюджет кадра
+        run: npx tsx scripts/frame-budget.ts
+
+      - name: Сборка сайта
+        run: npm run build
+
+      - name: Собранный сайт не отстаёт от исходников
+        continue-on-error: true
+        run: |
+          if ! git diff --quiet -- ../rebound; then
+            echo "::warning::rebound/ отличается от свежей сборки — пересоберите и закоммитьте"
+            git diff --stat -- ../rebound
+          fi

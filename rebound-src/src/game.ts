@@ -1382,6 +1382,9 @@ export class Game {
       npc.char.group.visible = true;
       // тень дороже самого персонажа: 14 скиннированных тел в shadow map — это
       // второй проход по всем костям. Дальше 14 м она не читается, поэтому гасим.
+      // обводка — это контурная копия каждого меша, то есть +100% треугольников.
+      // Дальше 18 м её не видно, поэтому гасим раньше, чем сам персонаж.
+      npc.char.setOutlines?.(dist < 18);
       const wantShadow = dist < 14;
       if (npc.shadowOn !== wantShadow) {
         npc.shadowOn = wantShadow;
