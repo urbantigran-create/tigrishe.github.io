@@ -171,6 +171,22 @@ for (let frame = 0; frame < 6000; frame++) {
   }
 }
 
+// ── свободная прогулка: персонажи расходятся по расписанию ──
+try {
+  game.startFreeRoam();
+  const npcs = (game as unknown as { npcs: Map<string, { char: { group: { position: { clone(): unknown; distanceTo(v: unknown): number } } } }> }).npcs;
+  const before = new Map([...npcs].map(([id, n]) => [id, n.char.group.position.clone()]));
+  for (let i = 0; i < 700; i++) game.tick(0.05);
+  const moved = [...npcs].filter(([id, n]) => {
+    const b = before.get(id);
+    return b && (b as { distanceTo(v: unknown): number }).distanceTo(n.char.group.position) > 0.5;
+  }).length;
+  if (moved > 0) ok(`schedule moved ${moved} NPCs in free roam`);
+  else fail('schedule did not move anyone in 35 seconds');
+} catch (e) {
+  fail('free roam schedule threw: ' + (e as Error).message);
+}
+
 const p = game.save.progress;
 console.log('  progress:', JSON.stringify({
   ch1: !!p.flags.ch1_done, ch2: !!p.flags.ch2_done, ch3: !!p.flags.ch3_done, ch4: !!p.flags.ch4_done,

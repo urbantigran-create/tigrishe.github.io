@@ -39,7 +39,9 @@
     "save:probe": "tsx scripts/save-probe.ts",
     "assets:ingest": "node scripts/ingest-assets.mjs",
     "model:intake": "tsx scripts/model-intake.ts",
-    "face:template": "tsx scripts/face-template.ts"
+    "face:template": "tsx scripts/face-template.ts",
+    "schedule:probe": "tsx scripts/schedule-probe.ts",
+    "album:probe": "tsx scripts/album-probe.ts"
   },
   "dependencies": {
     "three": "0.187.0"

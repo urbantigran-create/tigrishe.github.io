@@ -20,6 +20,7 @@ import { setLang, t, ls, type LString } from './core/i18n';
 import { runChapter, type ChapterHost, type Area, type NpcConfig } from './story/chapters';
 import { CITY, ROOMS } from './world/city';
 import { downloadAlbum } from './systems/album';
+import { STEP_SECONDS, canMove, nextSpot } from './world/schedule';
 import { CHAPTERS, EPILOGUES, NOTES, ACHIEVEMENTS, PEOPLE } from './story/types';
 import * as T from './world/textures';
 import { createRenderer } from './core/renderer';
@@ -735,6 +736,7 @@ export class Game {
   }
 
   async startChapter(index: number, fresh = false) {
+    this.freeRoam = false;
     const token = ++this.chapterToken;
     this.mode = 'play';
     this.paused = false;
@@ -781,6 +783,9 @@ export class Game {
 
   private startFreeRoam() {
     this.mode = 'play';
+    this.freeRoam = true;
+    this.scheduleT = 0;
+    this.scheduleStep = 0;
     this.paused = false;
     this.ui.closeScreen();
     this.ui.clear();
@@ -1305,6 +1310,10 @@ export class Game {
   private statsEl: HTMLElement | null = null;
   /** подсказку про геймпад показываем один раз за сессию */
   private padHintShown = false;
+  /** свободная прогулка: расписание персонажей работает только в ней */
+  private freeRoam = false;
+  private scheduleT = 0;
+  private scheduleStep = 0;
   private statsAcc = { t: 0, frames: 0 };
 
   private updateStats(dt: number) {
@@ -1404,7 +1413,39 @@ export class Game {
     }
   };
 
+  /**
+   * Живая школа: в свободной прогулке персонажи «расходятся» по своим делам.
+   * Переставляем только тех, кто дальше FAR метров и не разговаривает —
+   * игрок не должен видеть, как человек исчезает и появляется в другом месте.
+   */
+  private updateSchedule(dt: number) {
+    if (!this.freeRoam || this.mode !== 'play' || this.dialogue.active) return;
+    this.scheduleT += dt;
+    if (this.scheduleT < STEP_SECONDS) return;
+    this.scheduleT = 0;
+    this.scheduleStep++;
+    for (const npc of this.npcs.values()) {
+      if (!npc.char.group.visible) continue;
+      const pos = npc.char.group.position;
+      const d = Math.hypot(pos.x - this.player.pos.x, pos.z - this.player.pos.z);
+      if (!canMove(d)) continue;
+      const spot = nextSpot(npc.id, this.scheduleStep + this.stepOffset(npc.id));
+      if (!spot) continue;
+      npc.char.group.position.set(spot.x, spot.y ?? 0, spot.z);
+      npc.home.copy(npc.char.group.position);
+      npc.char.faceTowards(this.player.pos, 1, 40);
+    }
+  }
+
+  /** Сдвиг фазы: чтобы все не двигались синхронно на первом же шаге. */
+  private stepOffset(id: string) {
+    let h = 0;
+    for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 97;
+    return h;
+  }
+
   private tick(dt: number) {
+    this.updateSchedule(dt);
     this.input.update();
     if (this.input.gamepadConnected && !this.padHintShown && this.mode === 'play') {
       this.padHintShown = true;

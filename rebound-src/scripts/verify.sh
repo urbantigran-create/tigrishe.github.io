@@ -30,6 +30,9 @@ npx tsx scripts/camera-probe.ts
 step 'ввод: клавиатура, мышь, геймпад'
 npx tsx scripts/input-probe.ts
 
+step 'расписание: маршруты персонажей'
+npx tsx scripts/schedule-probe.ts
+
 step 'альбом: раскладка листа и сборка'
 npx tsx scripts/album-probe.ts
 
