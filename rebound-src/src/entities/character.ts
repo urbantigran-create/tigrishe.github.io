@@ -47,6 +47,8 @@ export interface CharacterOptions {
   sockStripe?: string;
   sole?: string;
   pants?: boolean;
+  /** Насколько брюки свободнее тела: 0 — в обтяжку, 0.14 — широкие джоггеры. */
+  pantsLoose?: number;
   bareLegs?: boolean;
   cap?: string;
   /** Fabric band across the brow, like Chips wears in the comic. */

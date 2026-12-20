@@ -93,6 +93,8 @@ export interface GarmentOptions {
   uvMode?: 'atlas' | 'planar';
   /** Сколько повторов текстуры на метр для 'planar'. */
   uvScale?: number;
+  /** Проходов сглаживания поля покрытия (0 — резать как есть). */
+  smoothCoverage?: number;
 }
 
 /**
@@ -118,9 +120,37 @@ export function buildGarment(src: THREE.SkinnedMesh, opts: GarmentOptions): THRE
   const cov = new Float32Array(n);
   for (let i = 0; i < n; i++) cov[i] = Math.max(0, Math.min(1, opts.coverage(i, info)));
 
-  // Сглаживание поля НЕ применяем: покрытие почти всех деталей задано формулой от
-  // координат (подол = порог по y), и размытие только уводит линию реза от
-  // красивой горизонтали в сторону сетки тела.
+  // Лёгкое сглаживание (2 прохода) — только по кромке и только там, где
+  // покрытие задано через кости. Линию по координате оно не двигает (там
+  // значения 0/1 и размытие симметрично), а зубчатую кромку у горловины и
+  // проймы убирает: раньше она шла по вершинам сетки тела и выглядела как
+  // пила на воротнике.
+  const smoothPasses = opts.smoothCoverage ?? 2;
+  if (smoothPasses > 0) {
+    const neig = new Map<number, number[]>();
+    for (let t = 0; t < idx.count; t += 3) {
+      const a = idx.getX(t);
+      const b = idx.getX(t + 1);
+      const c = idx.getX(t + 2);
+      for (const [x, y, z] of [[a, b, c], [b, a, c], [c, a, b]]) {
+        const list = neig.get(x);
+        if (list) list.push(y, z);
+        else neig.set(x, [y, z]);
+      }
+    }
+    for (let pass = 0; pass < smoothPasses; pass++) {
+      const next = Float32Array.from(cov);
+      for (let i = 0; i < n; i++) {
+        if (cov[i] < 0.08 || cov[i] > 0.92) continue; // чистые 0/1 не трогаем
+        const list = neig.get(i);
+        if (!list) continue;
+        let sum = 0;
+        for (const j of list) sum += cov[j];
+        next[i] = cov[i] * 0.35 + (sum / list.length) * 0.65;
+      }
+      cov.set(next);
+    }
+  }
 
   const CUT = 0.5;
   const isIn = (i: number) => cov[i] >= CUT;

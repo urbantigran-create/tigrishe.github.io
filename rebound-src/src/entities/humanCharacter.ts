@@ -273,7 +273,17 @@ export class HumanCharacter {
               v.x *= 1 + flare * 0.35;
               v.z *= 1 + flare * 0.35;
             }
-          : undefined,
+          : pants && o.pantsLoose
+            ? (v, i, info) => {
+                // Джоггеры: расширяем книзу и в бёдрах, иначе брюки читаются
+                // как легинсы, и мальчик в них выглядит девочкой.
+                const y = info.pos[i].y;
+                const t = Math.max(0, Math.min(1, (m.waistY - y) / (h * 0.5)));
+                const k = 1 + o.pantsLoose! * (0.35 + 0.65 * t);
+                v.x *= k;
+                v.z *= k;
+              }
+            : undefined,
       }),
     );
 

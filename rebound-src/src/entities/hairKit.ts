@@ -364,7 +364,7 @@ export function buildHair(
         // чтобы лицо оставалось открытым
         add(
           patch(shape, {
-            u0: side * 1.06, u1: side * 1.62, v0: -1.15, v1: 0.40,
+            u0: side * 1.22, u1: side * 1.66, v0: -1.15, v1: 0.40,
             grow: 0.024, segU: 8, segV: 9, taper: 0.5, tipGrow: 0.014,
             material: main,
           }),
@@ -372,7 +372,7 @@ export function buildHair(
         );
         add(
           patch(shape, {
-            u0: side * 1.18, u1: side * 1.42, v0: -0.95, v1: 0.2,
+            u0: side * 1.30, u1: side * 1.48, v0: -0.95, v1: 0.2,
             grow: 0.018, segU: 4, segV: 7, taper: 0.35, tipGrow: 0.016,
             material: light,
           }),

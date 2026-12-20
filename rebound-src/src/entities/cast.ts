@@ -25,7 +25,7 @@ export const CHAR_LOOKS: Record<string, CharacterOptions> = {
     skin: '#9a6849', hair: '#4a332a', hairShade: '#33221b', hairHighlight: '#6b4a38',
     hairStyle: 'long', top: '#f4f0e6', bottom: '#22232a', shoes: '#f1eee4', sole: '#d6d0c2',
     freckles: true,
-    accent: '#8c9a5c', outfit: 'jacket', sleeve: 'long', pants: true, boots: false,
+    accent: '#8c9a5c', outfit: 'jacket', sleeve: 'long', pants: true, pantsLoose: 0.16, boots: false,
     headphones: 'neck', eye: '#d3a34a', eyeDark: '#6d4d18', lash: '#2b2018',
     mouth: '#7e3f4c', blush: '#e08a86', headband: '#2f8f97', earrings: '#e8c15a',
     height: 1.80, build: 1.05,
@@ -42,7 +42,7 @@ export const CHAR_LOOKS: Record<string, CharacterOptions> = {
   van: {
     skin: '#f0cfae', hair: '#e8d9b4', hairShade: '#c6b183', hairHighlight: '#f8eed4',
     hairStyle: 'spiky', top: '#231f26', bottom: '#4a4038', shoes: '#d94a3d', sole: '#f4efe6',
-    accent: '#df7f3f', outfit: 'tee', sleeve: 'long', plaid: true, pants: true,
+    accent: '#df7f3f', outfit: 'tee', sleeve: 'long', plaid: true, pants: true, pantsLoose: 0.13,
     cap: '#232028', capBrim: '#181720', eye: '#8fb4d6', eyeDark: '#32536f', lash: '#6b5b45',
     height: 1.82, build: 1.04,
   },
