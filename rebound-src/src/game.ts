@@ -19,6 +19,7 @@ import {
 import { setLang, t, ls, type LString } from './core/i18n';
 import { runChapter, type ChapterHost, type Area, type NpcConfig } from './story/chapters';
 import { CITY, ROOMS } from './world/city';
+import { downloadAlbum } from './systems/album';
 import { CHAPTERS, EPILOGUES, NOTES, ACHIEVEMENTS, PEOPLE } from './story/types';
 import * as T from './world/textures';
 import { createRenderer } from './core/renderer';
@@ -273,6 +274,7 @@ export class Game {
     this.clock.start();
     this.mountStats();
     this.bindVisibility();
+    this.applyAccessibility();
     this.loop();
   }
 
@@ -546,6 +548,18 @@ export class Game {
         this.persist();
         this.ui.openScreen('settings');
         break;
+      case 'toggle-motion':
+        this.save.settings.reduceMotion = !this.save.settings.reduceMotion;
+        this.applyAccessibility();
+        this.persist();
+        this.ui.openScreen('settings');
+        break;
+      case 'set-textScale':
+        this.save.settings.textScale = [1, 1.2, 1.45].includes(Number(value)) ? Number(value) : 1;
+        this.applyAccessibility();
+        this.persist();
+        this.ui.openScreen('settings');
+        break;
       case 'toggle-subs':
         this.save.settings.subtitles = !this.save.settings.subtitles;
         this.persist();
@@ -591,10 +605,45 @@ export class Game {
       case 'view-photo':
         if (value) this.showPhotoOverlay(value);
         break;
+      case 'album':
+        void this.saveAlbumSheet();
+        break;
       case 'run-hold':
         this.input.setRunHeld(value === '1');
         break;
     }
+  }
+
+  /**
+   * Лист альбома: все кадры одним PNG. Кнопка в галерее, поэтому сначала
+   * подтверждаем, что работа пошла — сборка двенадцати кадров на телефоне
+   * занимает заметное время.
+   */
+  private async saveAlbumSheet() {
+    if (!this.save.progress.photos.length) return;
+    this.ui.toast(t('ui.album_saving'), 1200);
+    const photos = [...this.save.progress.photos].map((p) => ({
+      url: p.url, subject: p.subject, score: p.score,
+    }));
+    const done = await downloadAlbum(photos, {
+      caption: `${ls({ ru: 'Рикошет сердца · кадры', en: 'Rebound of the Heart · frames' })} — ${photos.length}`,
+    });
+    this.ui.toast(t(done ? 'ui.album_done' : 'ui.album_fail'), 3800);
+  }
+
+  /**
+   * Доступность: масштаб текста и «меньше движения». Применяется один раз при
+   * старте и при каждом изменении — CSS-переменная на корне, класс на body,
+   * флаг в камере. Обратной дороги нет: если игрок включил «меньше движения»,
+   * значит тряска камеры ему мешает, а не украшает игру.
+   */
+  private applyAccessibility() {
+    const { reduceMotion, textScale } = this.save.settings;
+    if (typeof document !== 'undefined') {
+      document.documentElement.style.setProperty('--text-scale', String(textScale));
+      document.body?.classList.toggle('reduce-motion', reduceMotion);
+    }
+    this.rig.reducedMotion = reduceMotion;
   }
 
   private async installApp() {

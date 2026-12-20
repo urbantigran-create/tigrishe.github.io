@@ -14,6 +14,10 @@ export interface Settings {
   subtitles: boolean;
   invertY: boolean;
   playerName: string;
+  /** Меньше движения: без тряски камеры, покачивания и анимаций интерфейса. */
+  reduceMotion: boolean;
+  /** Масштаб текста интерфейса и реплик: 1, 1.2 или 1.45. */
+  textScale: number;
 }
 
 export interface Stats {
@@ -66,6 +70,8 @@ export const defaultSettings: Settings = {
   subtitles: true,
   invertY: false,
   playerName: '',
+  reduceMotion: false,
+  textScale: 1,
 };
 
 export function freshProgress(): Progress {
@@ -121,6 +127,9 @@ function sanitize(data: SaveData, chapters: number): SaveData {
     subtitles: s.subtitles !== false,
     invertY: s.invertY === true,
     playerName: typeof s.playerName === 'string' ? s.playerName.slice(0, 24) : '',
+    reduceMotion: s.reduceMotion === true,
+    // произвольное число не принимаем: только три ступени, иначе вёрстка едет
+    textScale: [1, 1.2, 1.45].includes(Number(s.textScale)) ? Number(s.textScale) : 1,
   };
   const base = freshProgress();
   const p = data.progress ?? base;

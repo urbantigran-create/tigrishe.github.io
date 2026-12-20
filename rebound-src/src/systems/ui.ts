@@ -558,6 +558,22 @@ export class UI {
     subsSw.onclick = () => this.onScreenAction?.('toggle-subs');
     subsRow.appendChild(subsSw);
 
+    const motionRow = el('div', 'settings-row');
+    motionRow.innerHTML = `<div class=\"lab\">${t('ui.reduce_motion')}<small>${t('ui.reduce_motion_note')}</small></div>`;
+    const motionSw = el('button', 'switch' + (s.reduceMotion ? ' on' : ''));
+    motionSw.onclick = () => this.onScreenAction?.('toggle-motion');
+    motionRow.appendChild(motionSw);
+
+    const textRow = el('div', 'settings-row');
+    textRow.innerHTML = `<div class=\"lab\">${t('ui.text_size')}</div>`;
+    const textSeg = el('div', 'seg');
+    for (const [scale, label] of [[1, 'A'], [1.2, 'A+'], [1.45, 'A++']] as const) {
+      const b = el('button', Math.abs(s.textScale - scale) < 0.01 ? 'on' : '', label);
+      b.onclick = () => this.onScreenAction?.('set-textScale', String(scale));
+      textSeg.appendChild(b);
+    }
+    textRow.appendChild(textSeg);
+
     const mkRange = (label: string, key: 'voVolume' | 'music' | 'sfx' | 'sensitivity', val: number) => {
       const row = el('div', 'settings-row');
       const lab = el('div', 'lab', label);
@@ -594,7 +610,7 @@ export class UI {
     resetBtn.onclick = () => this.onScreenAction?.('reset');
     resetRow.appendChild(resetBtn);
 
-    body.append(langRow, voiceRow, subsRow, mkRange(t('ui.vo') + ' · %', 'voVolume', s.voVolume),
+    body.append(langRow, voiceRow, subsRow, motionRow, textRow, mkRange(t('ui.vo') + ' · %', 'voVolume', s.voVolume),
       mkRange(t('ui.music'), 'music', s.music), mkRange(t('ui.sfx'), 'sfx', s.sfx),
       mkRange(t('ui.sens'), 'sensitivity', s.sensitivity),
       qualityRow, fsRow);
@@ -641,6 +657,11 @@ export class UI {
         grid.appendChild(card);
       });
       body.appendChild(grid);
+      const tools = el('div', 'panel-actions');
+      const save = el('button', 'btn pink', t('ui.album_save'));
+      save.onclick = () => this.onScreenAction?.('album', 'save');
+      tools.appendChild(save);
+      body.appendChild(tools);
     }
     wrap.append(head, body);
     host.appendChild(wrap);

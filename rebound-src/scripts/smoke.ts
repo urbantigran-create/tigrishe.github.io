@@ -43,7 +43,7 @@ const anyCanvas = createCanvas as unknown as (w: number, h: number) => unknown;
 const { World } = await import('../src/world/world');
 const { Character } = await import('../src/entities/character');
 const { DIALOGUE } = await import('../src/story/dialogue');
-const { NOTES, ACHIEVEMENTS, CHAPTERS } = await import('../src/story/types');
+const { NOTES, ACHIEVEMENTS, CHAPTERS, EPILOGUES } = await import('../src/story/types');
 
 let failures = 0;
 const check = (label: string, fn: () => void) => {
@@ -107,7 +107,9 @@ check('every choice target exists', () => {
   }
 });
 check('chapter ids sane', () => {
-  if (CHAPTERS.length !== 3) throw new Error('expected 3 chapters');
+  if (CHAPTERS.length < 4) throw new Error(`expected at least 4 chapters, got ${CHAPTERS.length}`);
+  if (CHAPTERS.some((c, i) => c.index !== i)) throw new Error('chapter indexes must be 0..n-1');
+  if (EPILOGUES.length !== CHAPTERS.length) throw new Error('each chapter needs an epilogue');
   if (new Set(NOTES.map((n) => n.id)).size !== NOTES.length) throw new Error('duplicate notes');
   if (new Set(ACHIEVEMENTS.map((a) => a.id)).size !== ACHIEVEMENTS.length) throw new Error('duplicate achievements');
 });

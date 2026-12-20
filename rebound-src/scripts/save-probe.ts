@@ -96,6 +96,8 @@ store.setItem(KEY, JSON.stringify({
 }));
 const wild = save.loadSave(3)!;
 check('язык откатывается на ru', wild.settings.lang === 'ru');
+check('масштаб текста по умолчанию 1', wild.settings.textScale === 1, String(wild.settings.textScale));
+check('меньше движения по умолчанию выключено', wild.settings.reduceMotion === false);
 check('качество откатывается на high', wild.settings.quality === 'high');
 check('громкость зажата в 0..1', wild.settings.music === 1 && wild.settings.sfx === 0);
 check('чувствительность зажата', wild.settings.sensitivity === 3);
@@ -106,6 +108,28 @@ check('флаги-мусор заменены объектом', typeof wild.pro
 check('в заметках остались только строки', wild.progress.notes.length === 2, wild.progress.notes.join(','));
 check('битые фото отброшены', wild.progress.photos.length === 1);
 check('статистика домержена', wild.progress.stats.shots === 3 && wild.progress.stats.photos === 0);
+
+// 4b. доступность: только три ступени текста и явный флаг движения
+store.clear();
+save.clearSave();
+store.setItem(KEY, JSON.stringify({
+  version: 1,
+  settings: { textScale: 3.7, reduceMotion: 'yes' },
+  progress: { chapter: 0 },
+}));
+const a11y = save.loadSave()!;
+check('мусорный масштаб текста → 1', a11y.settings.textScale === 1, String(a11y.settings.textScale));
+check('строка вместо флага движения → false', a11y.settings.reduceMotion === false);
+store.clear();
+save.clearSave();
+store.setItem(KEY, JSON.stringify({
+  version: 1,
+  settings: { textScale: 1.45, reduceMotion: true },
+  progress: { chapter: 0 },
+}));
+const a11yOk = save.loadSave()!;
+check('допустимый масштаб текста сохраняется', a11yOk.settings.textScale === 1.45, String(a11yOk.settings.textScale));
+check('включённое «меньше движения» сохраняется', a11yOk.settings.reduceMotion === true);
 
 // 5. ограничение числа фото
 store.clear();

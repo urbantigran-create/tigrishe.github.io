@@ -46,6 +46,9 @@ jobs:
       - name: Ввод (клавиатура, мышь, геймпад)
         run: npx tsx scripts/input-probe.ts
 
+      - name: Альбом (лист снимков)
+        run: npx tsx scripts/album-probe.ts
+
       - name: Персонажи
         run: npx tsx scripts/character-probe.ts
 

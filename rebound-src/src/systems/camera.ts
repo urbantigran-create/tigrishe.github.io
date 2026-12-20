@@ -20,6 +20,8 @@ export class CameraRig {
   private fixedLook = new THREE.Vector3();
   private followFocus = new THREE.Vector3();
   private bobT = 0;
+  /** Доступность: отключает покачивание и тряску. */
+  reducedMotion = false;
   private shakeT = 0;
   private shakeAmp = 0;
   private roll = 0;
@@ -112,7 +114,7 @@ export class CameraRig {
       this.pos.lerp(goal, Math.min(1, rate));
       this.camera.position.copy(this.pos);
       this.bobT += dt * (4 + moving * 10);
-      const bob = Math.sin(this.bobT) * 0.02 * moving;
+      const bob = this.reducedMotion ? 0 : Math.sin(this.bobT) * 0.02 * moving;
       this.camera.position.y += bob;
       this.camera.lookAt(this.followFocus.x, this.followFocus.y + 0.25, this.followFocus.z);
       this.roll *= 0.9;
@@ -130,6 +132,7 @@ export class CameraRig {
       this.camera.position.copy(this.pos);
       this.camera.lookAt(this.lookGoal);
     }
+    if (this.reducedMotion) this.shakeT = 0;
     if (this.shakeT > 0) {
       this.shakeT -= dt;
       this.camera.position.x += (Math.random() - 0.5) * this.shakeAmp;
