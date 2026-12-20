@@ -692,20 +692,36 @@ export class HumanCharacter {
    * rest-поворот кости, чтобы волосы и очки можно было ставить обычными
    * координатами (x вправо, y вверх, z вперёд).
    */
+  /**
+   * Система координат «как у тела» внутри кости.
+   *
+   * Зачем: волосы, очки, кепку и камеру на шее удобно строить в координатах
+   * тела (метры от пола), но держать их надо на голове — то есть они должны
+   * ехать за костью head. Значит нужен holder, чей МИРОВОЙ трансформ равен
+   * трансформу body.root: тогда дети holder'а живут в координатах тела и при
+   * этом наследуют поворот головы.
+   *
+   * Раньше это считалось по кускам (worldToLocal для позиции, inverse
+   * кватерниона, обратный масштаб) — и первый же кусок был ошибкой: позицию
+   * переводили в локальные координаты КОСТИ от точки, которая уже была в
+   * локальных координатах КОРНЯ. Персонаж, созданный не в нуле (а все NPC
+   * создаются на своих местах), получал волосы, уехавшие на двойную позицию:
+   * на экране это читалось как «лысый персонаж и парик в воздухе».
+   * Матрица решает это одним действием и без вырожденных случаев:
+   *
+   *   holderLocal = boneWorld⁻¹ · rootWorld
+   */
   private boneSpace(body: HumanBody, boneName: string): THREE.Group {
-    const bone = body.bones.get(boneName);
     const holder = new THREE.Group();
+    const bone = body.bones.get(boneName);
     if (!bone) return holder;
+    // трансформы должны быть свежими: держим их в мире, а не в «как построили»
     body.root.updateMatrixWorld(true);
+    bone.updateMatrixWorld(true);
     bone.add(holder);
-    const origin = body.root.worldToLocal(new THREE.Vector3());
-    holder.position.copy(bone.worldToLocal(origin));
-    const q = new THREE.Quaternion();
-    bone.getWorldQuaternion(q);
-    holder.quaternion.copy(q).invert();
-    const s = new THREE.Vector3();
-    bone.getWorldScale(s);
-    holder.scale.set(1 / (s.x || 1), 1 / (s.y || 1), 1 / (s.z || 1));
+    const m = new THREE.Matrix4().copy(bone.matrixWorld).invert().multiply(body.root.matrixWorld);
+    m.decompose(holder.position, holder.quaternion, holder.scale);
+    holder.updateMatrixWorld(true);
     return holder;
   }
 

@@ -42,6 +42,8 @@ export class World {
   private lampMats: THREE.MeshStandardMaterial[] = [];
   private time = 0;
   private mood: Mood = 'day';
+  /** Направление на солнце — задаётся настроением, тень ходит за игроком. */
+  private sunDir = new THREE.Vector3(-28, 46, 34).normalize();
   private hallLights: THREE.PointLight[] = [];
   spawn = new THREE.Vector3(0, 0, 24);
   citySpawn = new THREE.Vector3(700, 0, 96);
@@ -229,9 +231,12 @@ export class World {
     const size = this.quality === 'ultra' ? 2048 : 1024;
     this.sun.shadow.mapSize.set(size, size);
     const cam = this.sun.shadow.camera;
-    cam.left = -46; cam.right = 46; cam.top = 46; cam.bottom = -46; cam.near = 1; cam.far = 180;
-    this.sun.shadow.bias = -0.0006;
-    this.sun.shadow.normalBias = 0.03;
+    cam.left = -24; cam.right = 24; cam.top = 24; cam.bottom = -24; cam.near = 1; cam.far = 180;
+    // Тени считаются на маленьком «окне» вокруг игрока (см. followSun): те же
+    // 1024 текселя, разложенные на 92 м, дают 9 см на тексель — на плече
+    // подростка это акне: белая футболка покрывалась грязными пятнами.
+    this.sun.shadow.bias = -0.0004;
+    this.sun.shadow.normalBias = 0.045;
     // VSM gives soft, penumbra-like edges; radius is in texels of the shadow map
     this.sun.shadow.radius = this.quality === 'ultra' ? 5 : 3;
     this.sun.shadow.blurSamples = this.quality === 'ultra' ? 12 : 8;
@@ -1122,6 +1127,7 @@ export class World {
       this.sun.color.set('#fff2dd');
       this.sun.intensity = 2.2;
       this.sun.position.set(-30, 50, 36);
+      this.sunDir.copy(this.sun.position).normalize();
       this.hemi.color.set('#d6eaff');
       this.hemi.groundColor.set('#75855f');
       this.hemi.intensity = 1.0;
@@ -1138,6 +1144,7 @@ export class World {
       this.sun.color.set('#ffb784');
       this.sun.intensity = 1.75;
       this.sun.position.set(46, 16, -26);
+      this.sunDir.copy(this.sun.position).normalize();
       this.hemi.color.set('#8fa7d6');
       this.hemi.groundColor.set('#5a4752');
       this.hemi.intensity = 0.75;
@@ -1151,8 +1158,25 @@ export class World {
 
   get currentMood() { return this.mood; }
 
+  /**
+   * Держим «окно» теневой карты вокруг игрока.
+   *
+   * Раньше карта была растянута на весь двор и школьный двор целиком: одна
+   * тень на 9 см. На лице и одежде это читалось как грязь и дыры. Теперь
+   * окно 48×48 м едет за камерой, тексель ~4 см, и тень от волос ложится
+   * туда, где ей место.
+   */
+  private followSun(at: THREE.Vector3) {
+    if (!this.sun.castShadow) return;
+    this.sun.target.position.set(at.x, 0, at.z);
+    this.sun.position.copy(this.sun.target.position).addScaledVector(this.sunDir, 60);
+    this.sun.target.updateMatrixWorld();
+    this.sun.updateMatrixWorld();
+  }
+
   update(dt: number, cameraPos: THREE.Vector3) {
     this.time += dt;
+    this.followSun(cameraPos);
     this.updateLights(cameraPos);
     // petals
     const pos = this.petalGeo.getAttribute('position') as THREE.BufferAttribute;
