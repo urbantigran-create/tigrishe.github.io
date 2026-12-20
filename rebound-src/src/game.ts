@@ -271,6 +271,7 @@ export class Game {
       window.setTimeout(() => boot.remove(), 800);
     }
     this.clock.start();
+    this.mountStats();
     this.loop();
   }
 
@@ -1240,6 +1241,56 @@ export class Game {
     });
   }
 
+  /**
+   * Диагностика по адресу `?stats=1`.
+   *
+   * В песочнице FPS не померить (WebGL там на SwiftShader), поэтому счётчик
+   * нужен в самой игре: открыть на телефоне `…/rebound/?stats=1` и посмотреть,
+   * сколько кадров, вызовов и треугольников. Это единственный способ получить
+   * честные цифры с реального устройства.
+   */
+  private statsEl: HTMLElement | null = null;
+  private statsAcc = { t: 0, frames: 0 };
+
+  private updateStats(dt: number) {
+    if (!this.statsEl) return;
+    const acc = this.statsAcc;
+    acc.t += dt;
+    acc.frames++;
+    if (acc.t < 0.5) return;
+    const fps = acc.frames / acc.t;
+    acc.t = 0;
+    acc.frames = 0;
+    const info = (this.renderer as unknown as { info?: { render?: { calls: number; triangles: number }; memory?: { textures: number; geometries: number } } }).info;
+    const calls = info?.render?.calls ?? 0;
+    const tris = info?.render?.triangles ?? 0;
+    const tex = info?.memory?.textures ?? 0;
+    const geo = info?.memory?.geometries ?? 0;
+    const lights = this.world.lightStats;
+    const visibleNpc = [...this.npcs.values()].filter((n) => n.char.group.visible).length;
+    this.statsEl.textContent =
+      `${fps.toFixed(0)} fps · ${calls} draw · ${(tris / 1000).toFixed(0)}k тр · ` +
+      `свет ${lights.pool}/${lights.anchors} · NPC ${visibleNpc}/${this.npcs.size} · ` +
+      `tex ${tex} · geo ${geo} · ${(dt * 1000).toFixed(1)} мс/шаг`;
+  }
+
+  private mountStats() {
+    const search = typeof location === 'undefined' ? '' : location.search;
+    if (!/[?&]stats=1/.test(search)) return;
+    if (typeof document === 'undefined' || !document.body) return;
+    const el = document.createElement('div');
+    el.style.cssText = [
+      'position:fixed', 'left:8px', 'top:8px', 'z-index:9999',
+      'padding:6px 10px', 'border-radius:8px',
+      'background:rgba(8,12,22,.78)', 'color:#cfe3ff',
+      'font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace',
+      'letter-spacing:.2px', 'pointer-events:none', 'white-space:pre',
+    ].join(';');
+    el.textContent = 'считаю кадры…';
+    document.body.appendChild(el);
+    this.statsEl = el;
+  }
+
   // ═══ loop ═════════════════════════════════════════════
   private loop = () => {
     requestAnimationFrame(this.loop);
@@ -1247,6 +1298,7 @@ export class Game {
     try {
       this.tick(dt);
       this.renderer.render(this.scene, this.rig.camera);
+      this.updateStats(dt);
     } catch (err) {
       const report = (window as unknown as { __showGameError?: (e: unknown) => void }).__showGameError;
       if (report) report(err);
