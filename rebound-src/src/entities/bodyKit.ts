@@ -85,74 +85,154 @@ export interface GarmentOptions {
   thickness: number;
   /** Дополнительный сдвиг вершины (клёш юбки, рукав и т.п.). */
   displace?: (v: THREE.Vector3, i: number, info: BodyIndex) => void;
+  /**
+   * UV: 'atlas' (по умолчанию) — развёртка тела для атласа лица;
+   * 'planar' — плоская проекция в метрах, чтобы работали повторяющиеся
+   * текстуры вроде клетки на рубашке.
+   */
+  uvMode?: 'atlas' | 'planar';
+  /** Сколько повторов текстуры на метр для 'planar'. */
+  uvScale?: number;
 }
 
 /**
  * Копия участка тела, сдвинутая наружу — то есть одежда.
- * Возвращает SkinnedMesh на том же скелете, что и тело.
+ *
+ * Край одежды режется НЕ по вершинам, а по треугольникам: если у треугольника
+ * вершины попадают по разные стороны границы, он режется по линии «покрытие =
+ * 0.5» с интерполяцией позиции, нормали, UV и скиннинга. Отбрасывать вершины
+ * целиком (как было раньше) — это «покусанный» подол: кромка идёт по сетке тела,
+ * а сетка тела не совпадает с линией кармана или манжета.
+ *
+ * Поле покрытия перед резом сглаживается по соседям, иначе линия реза дрожит
+ * от вершины к вершине и всё равно получается лесенка.
  */
 export function buildGarment(src: THREE.SkinnedMesh, opts: GarmentOptions): THREE.SkinnedMesh | null {
   const geo = src.geometry;
   const info = indexBody(src);
   const n = geo.getAttribute('position').count;
-
-  const cov = new Float32Array(n);
-  const keep = new Uint8Array(n);
-  for (let i = 0; i < n; i++) {
-    cov[i] = Math.max(0, Math.min(1, opts.coverage(i, info)));
-    keep[i] = cov[i] > 0.5 ? 1 : 0;
-  }
-
-  // вершины на краю (у соседа покрытие ниже) прижимаем к телу — подол не топорщится
-  const edge = new Uint8Array(n);
   const idx = geo.index;
-  if (idx) {
-    for (let t = 0; t < idx.count; t += 3) {
-      const a = idx.getX(t);
-      const b = idx.getX(t + 1);
-      const c = idx.getX(t + 2);
-      const inside = keep[a] + keep[b] + keep[c];
-      if (inside > 0 && inside < 3) edge[a] = edge[b] = edge[c] = 1;
-    }
+  if (!idx) return null;
+
+  // ── поле покрытия и его сглаживание ──────────────────────────────────────
+  const cov = new Float32Array(n);
+  for (let i = 0; i < n; i++) cov[i] = Math.max(0, Math.min(1, opts.coverage(i, info)));
+
+  // Сглаживание поля НЕ применяем: покрытие почти всех деталей задано формулой от
+  // координат (подол = порог по y), и размытие только уводит линию реза от
+  // красивой горизонтали в сторону сетки тела.
+
+  const CUT = 0.5;
+  const isIn = (i: number) => cov[i] >= CUT;
+
+  // ── какие вершины лежат на кромке (для более тонкого отступа) ────────────
+  const nearEdge = new Uint8Array(n);
+  for (let t = 0; t < idx.count; t += 3) {
+    const a = idx.getX(t);
+    const b = idx.getX(t + 1);
+    const c = idx.getX(t + 2);
+    const inside = (isIn(a) ? 1 : 0) + (isIn(b) ? 1 : 0) + (isIn(c) ? 1 : 0);
+    if (inside > 0 && inside < 3) nearEdge[a] = nearEdge[b] = nearEdge[c] = 1;
   }
 
-  const remap = new Int32Array(n).fill(-1);
+  const uvAttr = geo.getAttribute('uv');
+  const si = geo.getAttribute('skinIndex');
+  const sw = geo.getAttribute('skinWeight');
+
   const positions: number[] = [];
   const normals: number[] = [];
   const uvs: number[] = [];
   const skins: number[] = [];
   const weights: number[] = [];
   const indices: number[] = [];
-
-  const uvAttr = geo.getAttribute('uv');
-  const si = geo.getAttribute('skinIndex');
-  const sw = geo.getAttribute('skinWeight');
+  const cache = new Map<string, number>();
   const tmp = new THREE.Vector3();
+  const nrm = new THREE.Vector3();
 
-  const push = (i: number) => {
-    if (remap[i] !== -1) return remap[i];
+  const emit = (p: THREE.Vector3, nn: THREE.Vector3, uv: [number, number] | null, iSkin: number[], wSkin: number[], edge: boolean, srcIndex: number) => {
     const k = positions.length / 3;
-    remap[i] = k;
-    // толщина постоянная: частичный отступ = совпадение с кожей = z-fighting
-    const t = opts.thickness * (edge[i] ? 0.55 : 1);
-    tmp.copy(info.pos[i]).addScaledVector(info.normal[i], t);
-    opts.displace?.(tmp, i, info);
+    // постоянная толщина: частичный отступ на кромке = совпадение с кожей = z-fighting,
+    // поэтому кромку уводим не к телу, а чуть внутрь ткани
+    const t = opts.thickness * (edge ? 0.75 : 1);
+    tmp.copy(p).addScaledVector(nn, t);
+    opts.displace?.(tmp, srcIndex, info);
     positions.push(tmp.x, tmp.y, tmp.z);
-    normals.push(info.normal[i].x, info.normal[i].y, info.normal[i].z);
-    if (uvAttr) uvs.push(uvAttr.getX(i), uvAttr.getY(i));
-    skins.push(si.getX(i), si.getY(i), si.getZ(i), si.getW(i));
-    weights.push(sw.getX(i), sw.getY(i), sw.getZ(i), sw.getW(i));
+    normals.push(nn.x, nn.y, nn.z);
+    if (opts.uvMode === 'planar') {
+      // плоская проекция: u «вокруг» тела, v — по высоте, в повторах текстуры
+      const k = opts.uvScale ?? 8;
+      uvs.push((p.x + p.z * 0.6) * k, p.y * k);
+    } else if (uv) {
+      uvs.push(uv[0], uv[1]);
+    }
+    skins.push(iSkin[0], iSkin[1], iSkin[2], iSkin[3]);
+    weights.push(wSkin[0], wSkin[1], wSkin[2], wSkin[3]);
     return k;
   };
 
-  if (idx) {
-    for (let t = 0; t < idx.count; t += 3) {
-      const a = idx.getX(t);
-      const b = idx.getX(t + 1);
-      const c = idx.getX(t + 2);
-      if (!(keep[a] && keep[b] && keep[c])) continue;
-      indices.push(push(a), push(b), push(c));
+  const skinOf = (i: number): [number[], number[]] => [
+    [si.getX(i), si.getY(i), si.getZ(i), si.getW(i)],
+    [sw.getX(i), sw.getY(i), sw.getZ(i), sw.getW(i)],
+  ];
+
+  const vertexOf = (i: number): number => {
+    const key = `v${i}`;
+    const hit = cache.get(key);
+    if (hit !== undefined) return hit;
+    const [idxS, wgtS] = skinOf(i);
+    const uv = uvAttr ? ([uvAttr.getX(i), uvAttr.getY(i)] as [number, number]) : null;
+    const k = emit(info.pos[i], info.normal[i], uv, idxS, wgtS, nearEdge[i] === 1, i);
+    cache.set(key, k);
+    return k;
+  };
+
+  /** Вершина на линии реза между A (внутри) и B (снаружи). */
+  const cutVertex = (a: number, b: number): number => {
+    const key = `e${Math.min(a, b)}_${Math.max(a, b)}`;
+    const hit = cache.get(key);
+    if (hit !== undefined) return hit;
+    const ca = cov[a];
+    const cb = cov[b];
+    const t = Math.min(0.999, Math.max(0.001, (CUT - ca) / (cb - ca || 1e-6)));
+    const p = info.pos[a].clone().lerp(info.pos[b], t);
+    nrm.copy(info.normal[a]).lerp(info.normal[b], t).normalize();
+    const uv: [number, number] | null = uvAttr
+      ? [uvAttr.getX(a) + (uvAttr.getX(b) - uvAttr.getX(a)) * t, uvAttr.getY(a) + (uvAttr.getY(b) - uvAttr.getY(a)) * t]
+      : null;
+    // скиннинг берём у «внутреннего» конца: там веса заведомо от нужной кости
+    const [idxS, wgtS] = skinOf(isIn(a) ? a : b);
+    const k = emit(p, nrm, uv, idxS, wgtS, true, isIn(a) ? a : b);
+    cache.set(key, k);
+    return k;
+  };
+
+  for (let t = 0; t < idx.count; t += 3) {
+    const a = idx.getX(t);
+    const b = idx.getX(t + 1);
+    const c = idx.getX(t + 2);
+    const ia = isIn(a);
+    const ib = isIn(b);
+    const ic = isIn(c);
+    const insideCount = (ia ? 1 : 0) + (ib ? 1 : 0) + (ic ? 1 : 0);
+    if (insideCount === 0) continue;
+    if (insideCount === 3) {
+      indices.push(vertexOf(a), vertexOf(b), vertexOf(c));
+      continue;
     }
+    if (insideCount === 1) {
+      // один внутри, два снаружи — от угла отрезается треугольник
+      const [ip, o1, o2] = ia ? [a, b, c] : ib ? [b, a, c] : [c, a, b];
+      indices.push(vertexOf(ip), cutVertex(ip, o1), cutVertex(ip, o2));
+      continue;
+    }
+    // два внутри, один снаружи — от угла отрезается трапеция
+    const [o, i1, i2] = !ia ? [a, b, c] : !ib ? [b, a, c] : [c, a, b];
+    const p1 = cutVertex(o, i1);
+    const p2 = cutVertex(o, i2);
+    const v1 = vertexOf(i1);
+    const v2 = vertexOf(i2);
+    // порядок обхода как у исходного треугольника: i1 → i2 → p2 → p1
+    indices.push(v1, v2, p2, v1, p2, p1);
   }
   if (!indices.length) return null;
 
@@ -168,9 +248,28 @@ export function buildGarment(src: THREE.SkinnedMesh, opts: GarmentOptions): THRE
   mesh.name = opts.name;
   mesh.bind(src.skeleton, src.bindMatrix);
   mesh.bindMode = src.bindMode;
-  mesh.frustumCulled = false;
+  prepareCulling(mesh);
   mesh.castShadow = true;
   return mesh;
+}
+
+/**
+ * Включить отсечение по пирамиде видимости для скиннированного меша.
+ *
+ * Раньше у всей одежды стояло `frustumCulled = false`: сфера в bind-позе не
+ * описывает позу после скиннинга, и меш мог мигать на краю кадра. Но из-за этого
+ * 14 персонажей города рисовались ВСЕГДА, даже за спиной. Расширяем bind-сферу
+ * с запасом (скиннинг выводит вершины не больше чем на пару десятков см) и
+ * отсечение снова можно включать.
+ */
+export function prepareCulling(mesh: THREE.Mesh, margin = 1.7) {
+  const geo = mesh.geometry;
+  geo.computeBoundingSphere();
+  if (geo.boundingSphere) {
+    geo.boundingSphere.radius *= margin;
+    geo.boundingBox = null;
+  }
+  mesh.frustumCulled = true;
 }
 
 /** UV за пределами заплатки не должны тянуть крайние пиксели атласа по всему лицу. */

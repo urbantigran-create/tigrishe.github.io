@@ -32,6 +32,8 @@ interface Npc {
   defaultHome?: THREE.Vector3;
   visible: boolean;
   facePlayer: boolean;
+  /** накопленное время для дальнего LOD-обновления позы */
+  lodT?: number;
 }
 
 type Mode = 'boot' | 'menu' | 'play' | 'ending';
@@ -1344,10 +1346,33 @@ export class Game {
   }
   private partnerSet: string | null = null;
 
+  /**
+   * Анимация NPC с бюджетом по расстоянию.
+   *
+   * У каждого персонажа скелет на 163 кости и ~48 тысяч треугольников; если
+   * прокручивать позу и матрицы костей всем 13 сразу каждый кадр, на телефоне
+   * это половина кадра. Поэтому:
+   *   • ближе 18 м — полная частота, взгляд на игрока, повороты;
+   *   • 18–46 м — поза обновляется в 4 раза реже (шаг 1.1 м на 4 кадра не виден);
+   *   • дальше 46 м — персонаж не рисуется и не анимируется (город в тумане,
+   *     появления не видно), но логика квестов его по-прежнему видит.
+   */
   private animateNpcs(dt: number) {
     for (const npc of this.npcs.values()) {
-      if (!npc.char.group.visible) continue;
       const dist = npc.char.group.position.distanceTo(this.player.pos);
+      if (dist > 46) {
+        npc.char.group.visible = false;
+        continue;
+      }
+      npc.char.group.visible = true;
+      const near = dist < 18;
+      if (!near) {
+        // копим время и обновляем позу пачкой — реже, но без рывков в позе
+        npc.lodT = (npc.lodT ?? 0) + dt;
+        if (npc.lodT < 0.18) continue;
+        dt = npc.lodT;
+        npc.lodT = 0;
+      }
       if (dist < 4.5 && !this.dialogue.active && (this.basket.active === false)) {
         npc.char.faceTowards(this.player.pos, dt, 3.2);
       }

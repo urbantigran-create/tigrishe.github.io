@@ -35,6 +35,11 @@ interface BodyMetrics {
   headCenter: THREE.Vector3;
 }
 
+/** Линейный переход 0..1 — границы одежды должны быть плавными, а не порогом. */
+function ramp(x: number, lo: number, hi: number) {
+  return Math.min(1, Math.max(0, (x - lo) / (hi - lo || 1e-6)));
+}
+
 function metricsOf(body: HumanBody, height: number, info: BodyIndex): BodyMetrics {
   const headBox = new THREE.Box3();
   for (let i = 0; i < info.pos.length; i++) if (info.bone[i] === 'head') headBox.expandByPoint(info.pos[i]);
@@ -178,26 +183,30 @@ export class HumanCharacter {
       buildGarment(src, {
         name: 'top',
         material: topMat,
-        thickness: 0.009,
+        // футболка — верхний слой над шортами, иначе край шорт прорезает подол
+        thickness: 0.013,
         coverage: (i, info) => {
-          const region = info.region[i];
+          const region0 = info.region[i];
           const y = info.pos[i].y;
+          // у бёдер доминирует кость таза, то есть «нога»: без этого послабления
+          // подол срезается ступенькой по бокам
+          const region = region0 === 'leg' && y > m.waistY - h * 0.03 ? 'torso' : region0;
+          const neckCut = ramp(m.shoulderY + h * 0.062 - y, 0, h * 0.016);
           if (region === 'torso') {
-            const neckCut = y < m.shoulderY + h * 0.055 ? 1 : 0;
-            const hem = Math.min(1, Math.max(0, (y - torsoLo) / (h * 0.03)));
+            const hem = ramp(y, torsoLo, torsoLo + h * 0.03);
             return neckCut * hem;
           }
           if (region === 'arm' || region === 'hand') {
             const bone = info.bone[i];
             // плечо и ключица — всегда часть рубашки, иначе на плечах дыры
             const yoke = bone.startsWith('clavicle') || bone.startsWith('shoulder01');
-            if (yoke) return 1;
-            const isUpper = bone.startsWith('upperarm');
-            const isFore = bone.startsWith('lowerarm');
-            const isHand = region === 'hand' || bone.startsWith('wrist');
-            if (isHand) return 0;
-            if (sleeve === 'long') return isUpper || isFore ? 1 : 0;
-            return isUpper ? 1 : 0;
+            // на плечах та же линия ворота, иначе ворот рвётся на стыке
+            if (yoke) return neckCut;
+            if (region === 'hand' || bone.startsWith('wrist')) return 0;
+            // край рукава задаём по высоте вдоль висящей руки — так он выходит
+            // ровным кольцом, а не по границе групп костей
+            const end = sleeve === 'long' ? m.shoulderY - h * 0.40 : m.shoulderY - h * 0.145;
+            return ramp(y - end, 0, h * 0.022);
           }
           return 0;
         },
@@ -213,7 +222,7 @@ export class HumanCharacter {
       buildGarment(src, {
         name: 'bottom',
         material: bottomMat,
-        thickness: skirt ? 0.014 : 0.01,
+        thickness: skirt ? 0.009 : 0.006,
         coverage: (i, info) => {
           const region = info.region[i];
           const y = info.pos[i].y;
@@ -221,11 +230,11 @@ export class HumanCharacter {
           // и без него у шорт получается дыра в паху
           const hipZone = region === 'torso' && y < m.waistY - h * 0.01;
           if (region !== 'leg' && !hipZone) return 0;
-          const belowTop = y < m.waistY + h * 0.02 ? 1 : 0;
+          const belowTop = ramp(m.waistY + h * 0.02 - y, 0, h * 0.014);
           if (!o.shorts && !pants && !skirt) return 0;
           if (pants) return belowTop;
           const hem = skirt ? m.hipY - h * 0.06 : shortsHem;
-          return belowTop * Math.min(1, Math.max(0, (y - hem) / (h * 0.04)));
+          return belowTop * ramp(y, hem, hem + h * 0.04);
         },
         displace: skirt
           ? (v, i, info) => {
@@ -289,20 +298,41 @@ export class HumanCharacter {
     // верхняя одежда: пиджак (chips), кардиган (dawn, msjackson, maki), плед-рубашка (van)
     const outer = o.outfit === 'jacket' || o.outfit === 'cardigan' || o.plaid;
     if (outer) {
-      const outerMat = toon(o.plaid ? (o.accent ?? o.top) : o.accent ?? o.top, { doubleSide: true });
+      const outerMat = o.plaid
+        ? toon(o.accent ?? o.top, { doubleSide: true, map: this.plaidTexture(o.accent ?? '#c96a33') })
+        : toon(o.accent ?? o.top, { doubleSide: true });
+      const sleeveLong = o.sleeve === 'long';
       add(
         buildGarment(src, {
           name: 'outerwear',
           material: outerMat,
-          thickness: 0.017,
+          thickness: 0.019,
+          uvMode: o.plaid ? 'planar' : 'atlas',
+          uvScale: 5,
           coverage: (i, inf) => {
-            if (inf.region[i] !== 'torso') return 0;
             const p = inf.pos[i];
+            const region = inf.region[i];
+            if (region === 'arm' && sleeveLong) {
+              const bone = inf.bone[i];
+              if (bone.startsWith('clavicle') || bone.startsWith('shoulder01')) return 1;
+              const isUpper = bone.startsWith('upperarm');
+              const isFore = bone.startsWith('lowerarm');
+              // рукав куртки чуть короче манжеты футболки
+              const cut = m.shoulderY - h * 0.30;
+              const along = p.y - cut;
+              if (!isUpper && !isFore) return 0;
+              return Math.min(1, Math.max(0, along / (h * 0.03)));
+            }
+            if (region !== 'torso') return 0;
             if (p.y > m.shoulderY + h * 0.035) return 0;
-            if (p.y < m.hipY + h * 0.015) return 0;
-            // разрез по центру: видно футболку под курткой
-            if (p.z > 0.01 && Math.abs(p.x) < 0.032) return 0;
-            return 1;
+            const bottom = ramp(p.y - (m.hipY + h * 0.015), 0, h * 0.02);
+            if (bottom <= 0) return 0;
+            // разрез по центру: плавный, иначе кромка идёт зигзагом по треугольникам
+            if (p.z > 0.01) {
+              const gap = ramp(Math.abs(p.x), 0.026, 0.042);
+              return gap * bottom;
+            }
+            return bottom;
           },
         }),
       );
@@ -404,6 +434,30 @@ export class HumanCharacter {
       z = Math.max(z, info.pos[i].z);
     }
     return z;
+  }
+
+  /** Клетка для рубашки: оранжевая основа, тёмные полосы в двух направлениях. */
+  private plaidTexture(base: string): THREE.Texture {
+    const size = 96;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 0, size, size);
+    const dark = 'rgba(40,26,20,.55)';
+    const mid = 'rgba(255,238,214,.35)';
+    ctx.fillStyle = dark;
+    for (const x of [0, size * 0.5]) ctx.fillRect(x, 0, size * 0.12, size);
+    for (const y of [0, size * 0.5]) ctx.fillRect(0, y, size, size * 0.12);
+    ctx.fillStyle = mid;
+    for (const x of [size * 0.28, size * 0.78]) ctx.fillRect(x, 0, size * 0.05, size);
+    for (const y of [size * 0.28, size * 0.78]) ctx.fillRect(0, y, size, size * 0.05);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    return tex;
   }
 
   /** Текстура принта: круг с глазами и улыбкой. */
@@ -580,6 +634,7 @@ export class HumanCharacter {
       o.hairStyle,
       { hair: o.hair, shade: o.hairShade ?? o.hair, highlight: o.hairHighlight ?? o.hair },
       shape,
+      !!o.cap,
     );
     this.headSpace(body).add(group);
   }
@@ -656,17 +711,19 @@ export class HumanCharacter {
       const onHead = o.headphones === 'head';
       const group = new THREE.Group();
       // дужка — полукруг в лобовой плоскости: от левого уха через темя к правому
-      const arc = new THREE.Mesh(new THREE.TorusGeometry(rx * 1.12, rx * 0.085, 8, 26, Math.PI), dark);
+      // дужка должна обнимать волосы, а не резать голову: радиус с запасом
+      const arc = new THREE.Mesh(new THREE.TorusGeometry(rx * 1.22, rx * 0.075, 8, 26, Math.PI), dark);
+      arc.scale.set(1, 0.88, 1);
       group.add(arc);
       for (const side of [-1, 1] as const) {
         const cup = new THREE.Mesh(new THREE.CylinderGeometry(rx * 0.40, rx * 0.40, rx * 0.26, 14), dark);
         cup.rotation.z = Math.PI / 2;
-        cup.position.set(side * rx * 1.12, 0, 0);
+        cup.position.set(side * rx * 1.16, -rx * 0.06, 0);
         group.add(cup);
       }
       if (onHead) {
-        // на голове: дужка от уха до уха, чашки на ушах
-        group.position.set(0, head.eyeY + head.ry * 0.12, head.cz - head.rz * 0.06);
+        // на голове: центр дужки — на середине черепа, чашки на ушах
+        group.position.set(0, head.cy + head.ry * 0.12, head.cz - head.rz * 0.06);
       } else {
         // на шее: кольцо лежит горизонтально на плечах
         group.rotation.x = Math.PI / 2;

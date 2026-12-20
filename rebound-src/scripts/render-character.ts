@@ -302,8 +302,11 @@ function rasterize(tris: Tri[], w: number, h: number, pre?: Raster): Raster {
         if (tex && t.tex) {
           const u = w0 * t.tex.u[0] + w1 * t.tex.u[1] + w2 * t.tex.u[2];
           const v = w0 * t.tex.v[0] + w1 * t.tex.v[1] + w2 * t.tex.v[2];
-          const tx = Math.min(tw - 1, Math.max(0, Math.round(u * tw)));
-          const ty = Math.min(th - 1, Math.max(0, Math.round((1 - v) * th)));
+          // повторяющиеся текстуры (клетка) выходят за [0,1] — нужен wrap
+          const uw = u - Math.floor(u);
+          const vw = v - Math.floor(v);
+          const tx = Math.min(tw - 1, Math.max(0, Math.round(uw * tw)));
+          const ty = Math.min(th - 1, Math.max(0, Math.round((1 - vw) * th)));
           const ti = (ty * tw + tx) * 4;
           const alpha = tex.data[ti + 3] / 255;
           if (alpha < 0.02) {

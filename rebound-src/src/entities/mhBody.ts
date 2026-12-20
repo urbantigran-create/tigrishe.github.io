@@ -16,6 +16,7 @@
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { prepareCulling } from './bodyKit';
 
 export type BodyId =
   | 'kai' | 'noah' | 'chips' | 'mimi' | 'van' | 'dawn' | 'bon'
@@ -98,7 +99,8 @@ export class HumanBody {
     this.mesh.material = material;
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;
-    this.mesh.frustumCulled = false; // скиннинг выходит за bind-pose bbox
+    // скиннинг выходит за bind-позу — расширяем сферу, но отсечение оставляем
+    prepareCulling(this.mesh);
 
     this.indexDrivers();
     this.root.updateMatrixWorld(true);
