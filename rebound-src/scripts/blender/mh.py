@@ -50,11 +50,11 @@ def _char(race, sex, age, height, muscle, weight, skin, **extra):
 # Прежние высоты (1.74–1.88) делали из них взрослых мужчин: шестнадцатилетний
 # ростом 1.88 — это редкость, а весь класс такими быть не может.
 CAST = {
-    "kai": _char("caucasian", "male", "young", 1.70, 0.45, 0.42, "#f2d3b8", teen=0.90),
-    "noah": _char("caucasian", "male", "young", 1.73, 0.50, 0.42, "#f1d3b4", teen=0.90),
-    "chips": _char("african", "male", "young", 1.80, 0.78, 0.52, "#8a5b41", teen=0.85, shoulders=1.05),
-    "mimi": _char("caucasian", "female", "young", 1.57, 0.25, 0.38, "#f9ddc2", teen=0.95, shoulders=0.96),
-    "van": _char("caucasian", "male", "young", 1.82, 0.72, 0.52, "#f0cfae", teen=0.85, shoulders=1.03),
+    "kai": _char("caucasian", "male", "young", 1.70, 0.45, 0.42, "#f2d3b8", teen=0.90, shoulders=1.03),
+    "noah": _char("caucasian", "male", "young", 1.73, 0.50, 0.42, "#f1d3b4", teen=0.90, shoulders=1.02),
+    "chips": _char("african", "male", "young", 1.80, 0.78, 0.52, "#8a5b41", teen=0.85, shoulders=1.12, hips=0.98, chest=1.04),
+    "mimi": _char("caucasian", "female", "young", 1.57, 0.25, 0.35, "#f9ddc2", teen=0.95, shoulders=0.96, hips=1.0),
+    "van": _char("caucasian", "male", "young", 1.82, 0.72, 0.52, "#f0cfae", teen=0.85, shoulders=1.08),
     "dawn": _char("african", "female", "young", 1.63, 0.30, 0.46, "#7b4b34", teen=0.95),
     "bon": _char("african", "female", "child", 1.24, 0.35, 0.42, "#8a5b41", teen=0.60),
     "kali": _char("african", "female", "young", 1.70, 0.42, 0.50, "#7d5039", teen=0.50),
@@ -217,7 +217,7 @@ def shape_proportions(verts: list[Vector], spec: dict, height: float, used: set[
     """
     teen = float(spec.get("teen", 0.0))
     female = spec["sex"] == "female"
-    head = 1.0 + 0.115 * teen
+    head = 1.0 + 0.14 * teen
     shoulders = float(spec.get("shoulders", 1.0)) * (1.0 - (0.11 if female else 0.03) * teen)
     waist = float(spec.get("waist", 1.0)) * (0.91 if female else 1.0) * (0.985 if teen else 1.0)
     hips = float(spec.get("hips", 1.0)) * (1.05 if female else 1.0)

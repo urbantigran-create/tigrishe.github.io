@@ -179,10 +179,15 @@ function lumpyCrown(shape: HeadShape, material: THREE.Material, opts: {
   vTo: number;
   size: number;
   y?: number;
+  /** Ограничение по азимуту: афро не должно заходить на лицо. */
+  uFrom?: number;
+  uTo?: number;
 }) {
   const g = new THREE.Group();
+  const uFrom = opts.uFrom ?? 0;
+  const uTo = opts.uTo ?? TAU;
   for (let i = 0; i < opts.count; i++) {
-    const a = (i / opts.count) * TAU;
+    const a = uFrom + (i / opts.count) * (uTo - uFrom);
     const v = opts.vFrom + ((i * 0.37) % 1) * (opts.vTo - opts.vFrom);
     const p = onShell(shape, a, v, opts.out);
     const blob = new THREE.Mesh(new THREE.SphereGeometry(opts.size * (0.8 + ((i * 0.29) % 0.4)), 10, 8), material);
@@ -359,16 +364,16 @@ export function buildHair(
         // чтобы лицо оставалось открытым
         add(
           patch(shape, {
-            u0: side * 0.88, u1: side * 1.58, v0: -1.15, v1: 0.42,
-            grow: 0.026, segU: 8, segV: 9, taper: 0.5, tipGrow: 0.014,
+            u0: side * 1.06, u1: side * 1.62, v0: -1.15, v1: 0.40,
+            grow: 0.024, segU: 8, segV: 9, taper: 0.5, tipGrow: 0.014,
             material: main,
           }),
           main,
         );
         add(
           patch(shape, {
-            u0: side * 1.02, u1: side * 1.3, v0: -0.95, v1: 0.2,
-            grow: 0.020, segU: 4, segV: 7, taper: 0.35, tipGrow: 0.016,
+            u0: side * 1.18, u1: side * 1.42, v0: -0.95, v1: 0.2,
+            grow: 0.018, segU: 4, segV: 7, taper: 0.35, tipGrow: 0.016,
             material: light,
           }),
           light,
@@ -431,12 +436,21 @@ export function buildHair(
       // афро: объём сзади и сверху, лицо остаётся открытым
       add(patch(shape, { u0: 0.92, u1: TAU - 0.92, v0: -0.95, v1: 1.45, grow: 0.080, segU: 22, segV: 9, material: main }), main);
       add(patch(shape, { u0: -1.05, u1: 1.05, v0: 0.44, v1: 1.45, grow: 0.075, segU: 12, segV: 6, material: main }), main);
-      const curls = lumpyCrown(shape, dark, { out: 0.070, count: 14, vFrom: -0.7, vTo: 1.25, size: shape.rx * 0.26 });
+      // завитки — по бокам и затылку: в лицо они не заходят, иначе афро
+      // превращается в шлем, за которым не видно человека
+      const curls = lumpyCrown(shape, dark, {
+        out: 0.070, count: 14, vFrom: -0.7, vTo: 1.25, size: shape.rx * 0.26,
+        uFrom: 0.95, uTo: TAU - 0.95,
+      });
       g.add(curls);
-      // передняя кромка: мелкие завитки надо лбом
+      // и отдельно по темени, где лица уже нет
+      g.add(lumpyCrown(shape, main, {
+        out: 0.062, count: 7, vFrom: 0.75, vTo: 1.3, size: shape.rx * 0.22,
+      }));
+      // кромка надо лбом: мелкие завитки выше бровей, не на них
       for (let i = 0; i < 5; i++) {
-        const blob = new THREE.Mesh(new THREE.SphereGeometry(shape.rx * 0.17, 8, 6), i % 2 ? light : main);
-        blob.position.copy(onShell(shape, -0.75 + i * 0.375, 0.42, 0.075));
+        const blob = new THREE.Mesh(new THREE.SphereGeometry(shape.rx * 0.15, 8, 6), i % 2 ? light : main);
+        blob.position.copy(onShell(shape, -0.7 + i * 0.35, 0.62, 0.062));
         g.add(blob);
       }
       // затылок закрыт до шеи
