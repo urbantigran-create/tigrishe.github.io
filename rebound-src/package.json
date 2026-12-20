@@ -44,7 +44,8 @@
     "album:probe": "tsx scripts/album-probe.ts",
     "quest:probe": "tsx scripts/quest-probe.ts",
     "training:probe": "tsx scripts/training-probe.ts",
-    "eyes": "node scripts/in-game-shot.mjs"
+    "eyes": "node scripts/in-game-shot.mjs",
+    "cast:eyes": "node scripts/cast-eyes.mjs"
   },
   "dependencies": {
     "three": "0.187.0"

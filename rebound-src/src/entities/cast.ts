@@ -49,9 +49,9 @@ export const CHAR_LOOKS: Record<string, CharacterOptions> = {
   // Noah Collins — silver hair, headphones, red smiley tee, grey shorts.
   noah: {
     skin: '#f1d3b4', hair: '#eef0f5', hairShade: '#b9bfd0', hairHighlight: '#fbfcff',
-    // canon: long white hair — the boy Kai spots on the court
-    // canon: жёлтая футболка, бирюзовый низ, красные кроссовки, браслеты
-    hairStyle: 'long', top: '#f2c445', accent: '#f6d97a', bottom: '#37b3a8', shoes: '#cc3b3b', bracelets: '#2fa8a0',
+    // canon: длинные белые волосы, красная футболка со смайликом, бирюзовый
+    // низ, красные кроссовки, браслеты — так Ной и читается в комиксе
+    hairStyle: 'long', top: '#c8362f', accent: '#f2efe6', bottom: '#37b3a8', shoes: '#cc3b3b', bracelets: '#2fa8a0',
     sole: '#f4efe6', outfit: 'tee', sleeve: 'short', shorts: true, bareLegs: true, topLoose: 0.06,
     socks: '#f4f1ea', print: 'smiley', headphones: 'head', flower: '#d4372f', lash: '#5b5a66',
     eye: '#7fb7d8', eyeDark: '#2f5b78', height: 1.73,

@@ -17,7 +17,7 @@ export function toon(color: string, opts: { doubleSide?: boolean; map?: THREE.Te
   if (!m) {
     m = new THREE.MeshToonMaterial({
       color: new THREE.Color(color),
-      gradientMap: toonGradient(4),
+      gradientMap: toonGradient(5, 0.66),
       map: opts.map ?? null,
       side: opts.doubleSide ? THREE.DoubleSide : THREE.FrontSide,
     });

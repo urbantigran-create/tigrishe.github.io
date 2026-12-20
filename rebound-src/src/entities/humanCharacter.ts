@@ -87,6 +87,8 @@ export class HumanCharacter {
     return true;
   }
   private outlinesOn = true;
+  /** Низ верха одежды по высоте: нужен, чтобы считать глубину свободной посадки. */
+  private topLoY = 0;
 
   /** Контурные копии мешей (инвертированный hull) — половина треугольников. */
   outlines: THREE.Mesh[] = [];
@@ -200,6 +202,7 @@ export class HumanCharacter {
     const src = body.mesh;
     const h = m.height;
     const torsoLo = o.shorts ? m.hipY - h * 0.02 : m.hipY + h * 0.03;
+    this.topLoY = torsoLo;
     const sleeve = o.sleeve ?? 'short';
 
     const topMat = toon(o.top);
@@ -217,7 +220,8 @@ export class HumanCharacter {
         // Толщина выросла: на подростковых пропорциях (крупнее голова, уже
         // плечи) 13 мм не хватало, и грудь проступала сквозь ткань — на
         // светлой блузке это читалось как «без верха».
-        thickness: 0.020,
+        thickness: 0.012,
+        radial: 0.3,
         displace: (v, i, info) => {
           const y = info.pos[i].y;
           // свободная посадка: шире к подолу, плотнее у ворота
@@ -363,7 +367,14 @@ export class HumanCharacter {
         buildGarment(src, {
           name: 'outerwear',
           material: outerMat,
-          thickness: 0.019,
+          // Верхняя одежда должна лежать ПОВЕРХ футболки: у неё толщина 0.019
+          // против 0.020 у низа, и они спорили за одну поверхность — пиджак
+          // Chips и кардиган Dawn просвечивали только полосками по бокам, а
+          // рубашка читалась «белой». Отсюда зазор в 1.6 см.
+          // Зазор до базового слоя обязателен: при разнице меньше сантиметра
+          // слои начинают «перемигиваться» и пиджак идёт пятнами от рубашки.
+          thickness: 0.028,
+          radial: 0,
           uvMode: o.plaid ? 'planar' : 'atlas',
           uvScale: 5,
           coverage: (i, inf) => {
@@ -384,9 +395,12 @@ export class HumanCharacter {
             if (p.y > m.shoulderY + h * 0.035) return 0;
             const bottom = ramp(p.y - (m.hipY + h * 0.015), 0, h * 0.02);
             if (bottom <= 0) return 0;
-            // разрез по центру: плавный, иначе кромка идёт зигзагом по треугольникам
-            if (p.z > 0.01 && !o.plaid) {
-              const gap = ramp(Math.abs(p.x), 0.022, 0.034);
+            // разрез по центру: плавный, иначе кромка идёт зигзагом по
+            // треугольникам. У рубашки-пледа разрез шире — она носится
+            // распахнутой поверх чёрной футболки.
+            if (p.z > 0.01) {
+              const lo = o.plaid ? 0.055 : 0.022;
+              const gap = ramp(Math.abs(p.x), lo, lo + 0.012);
               return gap * bottom;
             }
             return bottom;
@@ -418,7 +432,7 @@ export class HumanCharacter {
       // карман-кенгуру: плоская накладка спереди
       const pocketY = m.hipY + h * 0.05;
       const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.085, 0.012), hoodMat);
-      pocket.position.set(0, pocketY, this.surfaceZ(info, pocketY) + 0.014);
+      pocket.position.set(0, pocketY, this.clothZ(info, pocketY, 0.004));
       this.boneSpace(body, 'spine03').add(pocket);
     }
 
@@ -446,7 +460,7 @@ export class HumanCharacter {
         new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }),
       );
       const y = m.shoulderY - h * 0.155;
-      plane.position.set(0, y, this.surfaceZ(info, y) + 0.016);
+      plane.position.set(0, y, this.clothZ(info, y, 0.006));
       this.boneSpace(body, 'spine03').add(plane);
     }
 
@@ -464,7 +478,7 @@ export class HumanCharacter {
       const knot = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 6), bowMat);
       bow.add(knot);
       const bowY = m.shoulderY - h * 0.045;
-      bow.position.set(0, bowY, Math.max(0.07, this.surfaceZ(info, bowY)) + 0.016);
+      bow.position.set(0, bowY, Math.max(0.07, this.clothZ(info, bowY, 0.006)));
       this.boneSpace(body, 'spine04').add(bow);
     }
 
@@ -515,6 +529,30 @@ export class HumanCharacter {
       z = Math.max(z, info.pos[i].z);
     }
     return z;
+  }
+
+  /** Полуширина тела на заданной высоте — чтобы вешать сумку на бок, а не в воздух. */
+  private sideX(info: BodyIndex, y: number): number {
+    let x = 0;
+    for (let i = 0; i < info.pos.length; i++) {
+      if (info.region[i] === 'arm' || info.region[i] === 'hand') continue;
+      if (Math.abs(info.pos[i].y - y) > 0.035) continue;
+      x = Math.max(x, Math.abs(info.pos[i].x));
+    }
+    return x;
+  }
+
+  /** Поверхность ткани на заданной высоте: тело + свободная посадка + толщина.
+   *  Наклейки и аксессуары (принт, бант, камера, сумка) обязаны лечь НА ткань:
+   *  на «свободной» блузе Mimi смещение до 15 % уносило бант внутрь, и на
+   *  воротнике его просто не было видно. */
+  private clothZ(info: BodyIndex, y: number, pad = 0.010): number {
+    const m = this.metrics!;
+    const loose = this.options.topLoose ?? 0;
+    const span = Math.max(1e-4, m.shoulderY - this.topLoY);
+    const t = Math.max(0, Math.min(1, (m.shoulderY - y) / span));
+    const k = 1 + loose * (0.25 + 0.75 * t);
+    return this.surfaceZ(info, y) * k + 0.012 + pad;
   }
 
   /** Клетка для рубашки: оранжевая основа, тёмные полосы в двух направлениях. */
@@ -742,6 +780,8 @@ export class HumanCharacter {
   }
 
   private buildAccessories(body: HumanBody) {
+    // индекс тела: нужен, чтобы аксессуары легли на поверхность ткани, а не в воздух
+    const info = indexBody(body.mesh);
     const o = this.options;
     const m = this.metrics!;
     const h = m.height;
@@ -893,16 +933,32 @@ export class HumanCharacter {
       const strap = new THREE.Mesh(new THREE.TorusGeometry(m.eyeDist * 1.15, 0.004, 5, 18, Math.PI), flat('#3a3038'));
       strap.position.set(0, 0.03, -0.012);
       cam.add(strap);
-      cam.scale.setScalar(0.85);
-      cam.position.set(m.eyeDist * 1.5, m.shoulderY - h * 0.15, 0.1);
-      put(cam);
+      cam.scale.setScalar(0.8);
+      {
+        const cy = m.shoulderY - h * 0.12;
+        cam.position.set(m.eyeDist * 1.05, cy, this.clothZ(info, cy, 0.012));
+      }
+      // камера висит на шее, а не на голове: иначе она едет за каждым
+      // поворотом головы, будто приклеена к подбородку
+      this.boneSpace(body, 'spine04').add(cam);
     }
 
     if (o.bag) {
-      const bag = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.15, 0.06), toon(o.bag));
-      bag.position.set(-m.eyeDist * 1.9, m.shoulderY - h * 0.18, 0.02);
-      bag.rotation.z = 0.08;
-      put(bag);
+      // Сумка висит на боку у бедра, а не плоской нашлёпкой на животе:
+      // спереди она читалась как бежевый прямоугольник поверх блузы.
+      const by = m.hipY + h * 0.05;
+      const bx = this.sideX(info, by) + h * 0.055;
+      const bag = new THREE.Mesh(new THREE.BoxGeometry(h * 0.072, h * 0.085, h * 0.032), toon(o.bag));
+      bag.position.set(-bx, by, h * 0.012);
+      bag.rotation.set(0, -0.22, 0.05);
+      const bagSpace = this.boneSpace(body, 'spine05');
+      bagSpace.add(bag);
+      // лямка: тонкая дуга от сумки к плечу
+      const strapLen = by - (m.shoulderY - h * 0.02);
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(h * 0.006, Math.abs(strapLen), h * 0.004), flat(o.accent ?? o.top));
+      strap.position.set(-bx * 0.62, by + Math.abs(strapLen) * 0.5, h * 0.03);
+      strap.rotation.z = -0.16;
+      bagSpace.add(strap);
     }
 
     if (o.accessory === 'ball') {

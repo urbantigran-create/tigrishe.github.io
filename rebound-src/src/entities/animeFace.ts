@@ -290,10 +290,12 @@ export function paintFace({ emotion, blink, style }: FacePaintOptions): HTMLCanv
 
   // Slightly larger and further apart than the first pass: at gameplay camera
   // distance the comic's eyes have to stay readable without going chibi.
-  const eyeY = 266;
+  const eyeY = 268;
+  // Межзрачковое не трогаем: от него считается ширина заплатки лица
+  // (см. buildFace), поэтому «больше глаз» — это только их размер.
   const eyeDX = 95;
-  const eyeW = 92;
-  const eyeH = 80;
+  const eyeW = 116;
+  const eyeH = 94;
 
   const table: Record<Emotion, {
     open: number; browAngle: number; browLift: number; browLiftR?: number;

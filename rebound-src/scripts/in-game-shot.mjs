@@ -42,6 +42,8 @@ process.env.LD_LIBRARY_PATH = [
 ].filter(Boolean).join(':');
 
 const browser = await chromium.launch({
+  // без service worker: иначе превью отдаёт старый бандл из кеша
+  serviceWorkers: 'block',
   executablePath: exe,
   args: [
     '--headless=new',
@@ -59,7 +61,7 @@ page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice
 await page.addInitScript(() => {
   try { sessionStorage.setItem('rebound.start', '0'); } catch { /* приватный режим */ }
 });
-await page.goto(url, { waitUntil: 'domcontentloaded' });
+await page.goto(`${url}${url.includes('?') ? '&' : '?'}v=${Date.now()}`, { waitUntil: 'domcontentloaded' });
 await page.waitForFunction(() => typeof window.__game === 'object', null, { timeout: 90_000 });
 await page.waitForFunction(() => window.__game?.mode === 'play', null, { timeout: 180_000 });
 // SwiftShader рисует по паре кадров в секунду: тела успевают догрузиться

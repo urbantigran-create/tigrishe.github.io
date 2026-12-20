@@ -475,11 +475,23 @@ export function notePaper(): THREE.Texture {
 }
 
 /** Warm fallback material set */
-export function toonGradient(steps = 3): THREE.Texture {
-  const key = 'grad' + steps;
+/**
+ * Градиент тоновой заливки: `steps` ступеней от полутени к свету.
+ *
+ * `floor` — яркость самой тёмной ступени. Раньше шкала шла от 1/steps ≈ 25 %,
+ * и «теневая» сторона лица и футболки проваливалась почти в чёрный: на белой
+ * ткани это читалось как грязное пятно, на коже — как немытая шея. В аниме
+ * тень мягкая, поэтому нижняя ступень ~62 %, а разница между соседними
+ * ступенями маленькая — картинка остаётся ступенчатой, но не грязной.
+ */
+export function toonGradient(steps = 3, floor = 0.62): THREE.Texture {
+  const key = 'grad' + steps + 'f' + floor;
   if (cache.has(key)) return cache.get(key)!;
   const data = new Uint8Array(steps);
-  for (let i = 0; i < steps; i++) data[i] = Math.round((i + 1) * (255 / steps));
+  for (let i = 0; i < steps; i++) {
+    const t = (i + 1) / steps;
+    data[i] = Math.round(255 * (floor + (1 - floor) * t));
+  }
   const tex = new THREE.DataTexture(data, steps, 1, THREE.RedFormat);
   tex.minFilter = THREE.NearestFilter;
   tex.magFilter = THREE.NearestFilter;
