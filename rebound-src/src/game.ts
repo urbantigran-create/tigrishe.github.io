@@ -1439,8 +1439,15 @@ export class Game {
     const a = this.player.pos.clone();
     const b = partner.char.group.position.clone();
     const mid = a.clone().lerp(b, 0.5);
-    const dir = b.clone().sub(a).setY(0).normalize();
-    const side = new THREE.Vector3(-dir.z, 0, dir.x);
+    // Если собеседник стоит вплотную (или ровно в игроке) линия «игрок —
+    // партнёр» вырождается, и камера оказывалась ровно над головой: кадр
+    // «сверху», будто камера перевернулась. Тогда берём направление взгляда
+    // игрока и снимаем сбоку от него.
+    const delta = b.clone().sub(a).setY(0);
+    const dir = delta.length() > 0.4
+      ? delta.normalize()
+      : new THREE.Vector3(Math.sin(this.player.yaw), 0, Math.cos(this.player.yaw));
+    const side = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
     const camPos = mid.clone()
       .addScaledVector(side, 2.7)
       .addScaledVector(dir, -1.35)

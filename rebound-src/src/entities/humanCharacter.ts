@@ -162,7 +162,7 @@ export class HumanCharacter {
   // ── сборка ────────────────────────────────────────────────────────────────
   private async assemble() {
     try {
-      const look = { skin: this.options.skin, material: (skin: string) => toon(skin) };
+      const look = { skin: this.options.skin, material: (skin: string) => toon(skin, { smooth: true }) };
       const body = this.source
         ? await HumanBody.fromArrayBuffer(this.id, look, this.source)
         : await HumanBody.load(this.id as BodyId, look);
@@ -242,7 +242,10 @@ export class HumanCharacter {
           // у бёдер доминирует кость таза, то есть «нога»: без этого послабления
           // подол срезается ступенькой по бокам
           const region = region0 === 'leg' && y > torsoLo - h * 0.02 ? 'torso' : region0;
-          const neckCut = ramp(m.shoulderY + h * 0.062 - y, 0, h * 0.016);
+          // Ворот поднят к основанию шеи: при срезе на shoulderY+0.062h между
+          // подбородком и плечами оставалась широкая полоса голой кожи, и
+          // персонаж читался «без шеи, зато с декольте».
+          const neckCut = ramp(m.shoulderY + h * 0.105 - y, 0, h * 0.02);
           if (region === 'torso') {
             const hem = ramp(y, torsoLo, torsoLo + h * 0.03);
             return neckCut * hem;
@@ -394,7 +397,7 @@ export class HumanCharacter {
               return Math.min(1, Math.max(0, along / (h * 0.03)));
             }
             if (region !== 'torso') return 0;
-            if (p.y > m.shoulderY + h * 0.035) return 0;
+            if (p.y > m.shoulderY + h * 0.085) return 0;
             const bottom = ramp(p.y - (m.hipY + h * 0.015), 0, h * 0.02);
             if (bottom <= 0) return 0;
             // разрез по центру: плавный, иначе кромка идёт зигзагом по
@@ -421,11 +424,22 @@ export class HumanCharacter {
 
     // капюшон худи: у kali это сама куртка, у kai — худи ПОД пиджаком
     if (o.outfit === 'hoodie' || o.hood) {
-      const hoodMat = toon(o.accent ?? o.top, { doubleSide: true });
+      // Капюшон принадлежит ХУДИ, а не пиджаку: у Kai `accent` — это тёмно-
+      // синий пиджак, и капюшон красился в него, из-за чего за спиной висело
+      // чёрное пятно вместо серо-голубого худи. У куртки-худи (kali) accent и
+      // есть цвет куртки, там правило прежнее.
+      const hoodMat = toon(o.outfit === 'hoodie' ? (o.accent ?? o.top) : o.top, { doubleSide: true });
       const neck = this.boneSpace(body, 'neck01');
-      const roll = new THREE.Mesh(new THREE.TorusGeometry(m.eyeDist * 1.35, 0.028, 8, 26), hoodMat);
+      // Капюшон «под пиджаком» лежит СЗАДИ: полное кольцо вокруг шеи читалось
+      // ортопедическим воротником. Дуга 1.35π с разрывом спереди + сдвиг назад
+      // дают именно «худи надето», а не «шея в гипсе».
+      const roll = new THREE.Mesh(
+        new THREE.TorusGeometry(m.eyeDist * 1.16, 0.022, 8, 22, Math.PI * 1.35),
+        hoodMat,
+      );
       roll.rotation.x = Math.PI / 2;
-      roll.position.set(0, m.shoulderY + h * 0.042, 0.01);
+      roll.rotation.z = Math.PI / 2 + Math.PI * 0.175;
+      roll.position.set(0, m.shoulderY + h * 0.028, -0.012);
       neck.add(roll);
       const bag = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), hoodMat);
       bag.scale.set(m.eyeDist * 1.5, h * 0.075, 0.055);
@@ -648,15 +662,22 @@ export class HumanCharacter {
       width: widthPx,
       height: heightPx,
       lift: 0.005,
-      material: new THREE.MeshBasicMaterial({
-        map: this.faceTex('neutral', false, 'closed'),
-        transparent: true,
-        depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-      }),
+      // Лицо — освещённая (туновая) наклейка, а не unlit-плоскость: она
+      // повторяет нормали головы, поэтому свет и тень на ней совпадают с кожей,
+      // и граница заплатки не видна.
+      // alphaTest вместо прозрачности: пиксели атласа с нулевой альфой
+      // отбрасываются, а не смешиваются. При обычном блендинге их чёрный цвет
+      // усреднялся мипмапами в тёмную «пересыпь» по всей заплатке.
+      material: Object.assign(
+        toon('#ffffff', { map: this.faceTex('neutral', false, 'closed'), smooth: true }),
+        { alphaTest: 0.06, depthWrite: true, polygonOffset: true, polygonOffsetFactor: -2 },
+      ),
     });
     if (faceMesh) {
+      // Наклейка обязана принимать тень: иначе лицо остаётся освещённым там,
+      // где вся голова уже в тени (солнце сзади), и на коже виден светлый
+      // прямоугольник — ровно по контуру заплатки.
+      faceMesh.receiveShadow = true;
       body.root.add(faceMesh);
       this.faceMesh = faceMesh;
     }
@@ -677,9 +698,14 @@ export class HumanCharacter {
       this.faceCanvas.height = 512;
       const tex = new THREE.CanvasTexture(this.faceCanvas);
       tex.colorSpace = THREE.SRGBColorSpace;
-      tex.minFilter = THREE.LinearFilter;
+      // Мипмапы обязательны: атлас 512×512 натянут на лицо шириной ~200 px,
+      // без мипмапов при минитфикации получалась «пересыпь» — всё лицо в
+      // мелкую сетку, и заплатка читалась грязным прямоугольником.
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
       tex.magFilter = THREE.LinearFilter;
-      tex.generateMipmaps = false;
+      tex.generateMipmaps = true;
+      tex.anisotropy = 4;
+      tex.premultiplyAlpha = true;
       this.faceTexture = tex;
     }
     const tex = this.faceTexture!;
@@ -689,6 +715,11 @@ export class HumanCharacter {
     const base = this.face.texture(emotion, blink).image as CanvasImageSource;
     const lips = this.face.mouth(mouth).image as CanvasImageSource;
     const ctx = this.faceCanvas.getContext('2d')!;
+    // Атлас заливается ЦВЕТОМ КОЖИ, а не прозрачностью. Полупрозрачные пиксели
+    // атласа (а их большинство) при минитфикации давали на лице «пересыпь» из
+    // тёмных точек и серый прямоугольник-заплатку. Непрозрачная текстура,
+    // которая красится в тон кожи и несёт на себе черты лица, — и заплатка
+    // растворяется в голове, потому что её геометрия — копия самой головы.
     ctx.clearRect(0, 0, 512, 512);
     // глаза в атласе нарисованы «аниме»-крупными; на реальном черепе это
     // выглядит как глаза по всему лицу, поэтому ужимаем спрайт к линии глаз
@@ -932,8 +963,10 @@ export class HumanCharacter {
       }
       const knot = new THREE.Mesh(new THREE.SphereGeometry(hd.rx * 0.17, 10, 8), bowMat);
       bow.add(knot);
-      bow.position.set(hd.rx * 0.7, hd.cy + hd.ry * 0.5, hd.cz - hd.rz * 0.05);
-      bow.rotation.set(0.15, 0.55, -0.3);
+      // Бант сидит ПОВЕРХ волос: при смещении на 0.7 радиуса он уходил
+      // внутрь причёски и на рендере Mimi была «без банта».
+      bow.position.set(hd.rx * 1.02, hd.cy + hd.ry * 0.82, hd.cz + hd.rz * 0.28);
+      bow.rotation.set(0.25, 0.5, -0.35);
       bow.name = 'headBow';
       space.add(bow);
     }

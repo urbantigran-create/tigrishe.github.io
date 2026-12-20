@@ -260,6 +260,17 @@ export class CameraRig {
   }
 
   cutTo(pos: THREE.Vector3, look: THREE.Vector3, instant = false) {
+    // Кадр «сверху вниз» запрещён конструктивно: если камера стоит почти над
+    // точкой взгляда, верх камеры не определён, и картинка встаёт с ног на
+    // голову. Отводим камеру в сторону, если разнос меньше 1.2 м.
+    const flat = new THREE.Vector3(pos.x - look.x, 0, pos.z - look.z);
+    if (flat.length() < 1.2) {
+      const away = flat.lengthSq() > 1e-6
+        ? flat.clone().normalize()
+        : new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+      if (away.lengthSq() < 1e-6) away.set(0, 0, 1);
+      pos = pos.clone().addScaledVector(away.normalize(), 1.2 - flat.length() + 0.02);
+    }
     // The chapter scripts call cutTo on every beat. If the player is actively
     // orbiting, that turns into a tug of war and the camera looks frozen, so a
     // fresh look wins for a couple of seconds.

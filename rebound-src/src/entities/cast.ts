@@ -16,11 +16,14 @@ export const CHAR_LOOKS: Record<string, CharacterOptions> = {
   // пепельно-белёсые волосы с торчащей прядью, серо-голубые глаза, серое худи
   // под тёмно-синим пиджаком, чёрные карго, белые кроссовки, камера на шее.
   kai: {
-    skin: '#f0d3ba', hair: '#e6dcc4', hairStyle: 'shaggy', top: '#9aa2ad', bottom: '#26272e', shoes: '#f4f5f7',
-    accent: '#2c2e3d', outfit: 'cardigan', sleeve: 'long', pants: true, bareLegs: false, pantsLoose: 0.14, topLoose: 0.02,
-    hairShade: '#c2b697', hairHighlight: '#f7f2e4', ahoge: true, hood: true, print: undefined,
-    socks: '#f3f4f6', sole: '#d8d8d2', bandaid: true, accessory: 'camera',
-    eye: '#a7b6c9', eyeDark: '#4f6076', lash: '#4a4152', height: 1.70,
+    // цвет волос снят пипеткой с карточки: тёплый блонд сверху, карамельные
+    // кончики в тени. Прежний '#e6dcc4' уходил в белёсо-кремовый и на рендере
+    // читался сединой, а не блондом.
+    skin: '#f0d3ba', hair: '#dbc7a2', hairStyle: 'shaggy', top: '#8e9ab8', bottom: '#20222a', shoes: '#f4f5f7',
+    accent: '#2e3448', collar: '#333a52', outfit: 'cardigan', sleeve: 'long', pants: true, bareLegs: false, pantsLoose: 0.17, topLoose: 0.02,
+    hairShade: '#a8845f', hairHighlight: '#f2e8cd', ahoge: true, hood: true, print: undefined,
+    socks: '#f3f4f6', sole: '#d8d8d2', bandaid: true, accessory: 'camera', earrings: '#1b1b20',
+    eye: '#aabfd4', eyeDark: '#3f5266', lash: '#4a4152', height: 1.70,
   },
   // Chips Jackson — brown locs, freckles, headphones round the neck, olive jacket.
   chips: {

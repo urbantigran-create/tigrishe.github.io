@@ -259,5 +259,19 @@ check('orbit stays a sphere down to the floor stop', spreadDown < 0.35, `radius 
   check('camera orientation stays valid', Number.isFinite(q.x) && Number.isFinite(q.w), `q=${q.x.toFixed(2)},${q.w.toFixed(2)}`);
 }
 
+// ── 9. кадр «камера в точке взгляда» отводится в сторону ──────────────────
+{
+  const { CameraRig } = await import('../src/systems/camera');
+  const rig = new CameraRig(1.6);
+  rig.minY = -50;
+  const look = new THREE.Vector3(2, 1.3, 3);
+  rig.setFollow(look, true);
+  rig.cutTo(new THREE.Vector3(2, 6, 3), look, true); // камера строго над целью
+  for (let i = 0; i < 30; i++) rig.update(1 / 60, look, 0);
+  const c = rig.camera.position;
+  const flat = Math.hypot(c.x - look.x, c.z - look.z);
+  check('a shot straight down is pushed off the vertical', flat > 1.1, `разнос ${flat.toFixed(2)} м`);
+}
+
 console.log(`\nCAMERA PROBE ${failed === 0 ? 'OK' : 'FAILED'} — ${ok} ok, ${failed} failed`);
 if (failed > 0) process.exitCode = 1;

@@ -487,12 +487,21 @@ export function notePaper(): THREE.Texture {
 export function toonGradient(steps = 3, floor = 0.62): THREE.Texture {
   const key = 'grad' + steps + 'f' + floor;
   if (cache.has(key)) return cache.get(key)!;
-  const data = new Uint8Array(steps);
+  // RGBA, а не RedFormat: на 5×1 однокомпонентной текстуре шейдер туновой
+  // заливки (он сэмплит градиент как обычный цвет) выдавал не ступень, а
+  // «пересыпь» — на лице и светлой одежде это читалось как грязная сетка
+  // точек. Четыре байта на тексель убирают этот артефакт.
+  const data = new Uint8Array(steps * 4);
   for (let i = 0; i < steps; i++) {
     const t = (i + 1) / steps;
-    data[i] = Math.round(255 * (floor + (1 - floor) * t));
+    const v = Math.round(255 * (floor + (1 - floor) * t));
+    data[i * 4] = v;
+    data[i * 4 + 1] = v;
+    data[i * 4 + 2] = v;
+    data[i * 4 + 3] = 255;
   }
-  const tex = new THREE.DataTexture(data, steps, 1, THREE.RedFormat);
+  const tex = new THREE.DataTexture(data, steps, 1, THREE.RGBAFormat);
+  tex.colorSpace = THREE.NoColorSpace;
   tex.minFilter = THREE.NearestFilter;
   tex.magFilter = THREE.NearestFilter;
   tex.generateMipmaps = false;

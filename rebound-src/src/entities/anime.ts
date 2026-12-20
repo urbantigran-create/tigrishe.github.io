@@ -11,13 +11,16 @@ import { toonGradient } from '../world/textures';
 export const INK = 0x1b1622;
 
 const matCache = new Map<string, THREE.MeshToonMaterial>();
-export function toon(color: string, opts: { doubleSide?: boolean; map?: THREE.Texture } = {}) {
-  const key = `${color}|${opts.doubleSide ? 'd' : ''}|${opts.map ? opts.map.uuid : ''}`;
+export function toon(color: string, opts: { doubleSide?: boolean; map?: THREE.Texture; smooth?: boolean } = {}) {
+  const key = `${color}|${opts.doubleSide ? 'd' : ''}|${opts.map ? opts.map.uuid : ''}|${opts.smooth ? 's' : ''}`;
   let m = matCache.get(key);
   if (!m) {
+    // `smooth` — без ступенчатой рампы. На коже ступеньки 5×1 текстуры
+    // превращались в «пересыпь» мелких точек на лице и шее; лицо — самая
+    // заметная часть персонажа, для неё важнее чистая заливка, чем ступенька.
     m = new THREE.MeshToonMaterial({
       color: new THREE.Color(color),
-      gradientMap: toonGradient(5, 0.66),
+      gradientMap: opts.smooth ? null : toonGradient(5, 0.66),
       map: opts.map ?? null,
       side: opts.doubleSide ? THREE.DoubleSide : THREE.FrontSide,
     });

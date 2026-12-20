@@ -125,6 +125,13 @@ interface PatchOpts {
   material: THREE.Material;
   /** дополнительный вынос кончика пряди, метры */
   tipGrow?: number;
+  /**
+   * Косой срез: насколько сдвинуть прядь по азимуту у НИЖНЕГО края (рад).
+   * Положительное — к правому уху (~+x), отрицательное — к левому. Без этого
+   * все пряди чёлки висят строго вертикально и читаются ровным «горшком»,
+   * а по карточке Kai чёлка зачёсана набок одним длинным вихром.
+   */
+  skew?: number;
 }
 
 /** Кусок эллипсоида: оболочка или прядь. */
@@ -144,8 +151,9 @@ function patch(shape: HeadShape, o: PatchOpts): THREE.BufferGeometry {
     const v = o.v0 + (o.v1 - o.v0) * t;
     const half = uh * (taper + (1 - taper) * t);
     const push = grow + tipGrow * (1 - t);
+    const shift = (o.skew ?? 0) * (1 - t);
     for (let j = 0; j <= segU; j++) {
-      const u = uc - half + (2 * half * j) / segU;
+      const u = uc + shift - half + (2 * half * j) / segU;
       const p = onShell(shape, u, v, push);
       pos.push(p.x, p.y, p.z);
       // по u — «вдоль» причёски, поэтому повторов текстуры тем больше, чем
@@ -241,6 +249,71 @@ function tail(shape: HeadShape, material: THREE.Material, opts: {
   geo.setIndex(idx);
   geo.computeVertexNormals();
   return new THREE.Mesh(geo, material);
+}
+
+/**
+ * Объёмная прядь: сплющенная «колбаска», которая едет по кривой вдоль черепа.
+ *
+ * Патчи-клинья лежат ровно на поверхности головы, и любая стрижка из них
+ * сливается в гладкую «каску». Настоящая прядь имеет толщину: у корня 3–4 см,
+ * к кончику сходит на нет, а поперёк головы сплющена. Поэтому силуэт получает
+ * рваную кромку, а не линию.
+ */
+function lock(shape: HeadShape, material: THREE.Material, opts: {
+  /** точки: [азимут, подъём, отступ от черепа в метрах] */
+  path: Array<[number, number, number]>;
+  r0: number;
+  r1: number;
+  /** сплющивание поперёк нормали: 1 — круглая, 0.5 — лента */
+  flat?: number;
+  segs?: number;
+}): THREE.Mesh {
+  const segs = opts.segs ?? 10;
+  const flat = opts.flat ?? 0.55;
+  const pts = opts.path.map(([u, v, grow]) => onShell(shape, u, v, grow));
+  const curve = new THREE.CatmullRomCurve3(pts.length > 2 ? pts : [pts[0], pts[0].clone().lerp(pts[pts.length - 1], 0.5), pts[pts.length - 1]]);
+  const head = new THREE.Vector3(shape.cx, shape.cy, shape.cz);
+  const pos: number[] = [];
+  const idx: number[] = [];
+  const radial = 8;
+  const up = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const c = curve.getPoint(t);
+    const tan = curve.getTangent(t).normalize();
+    // нормаль — от черепа наружу; это «толщина» пряди
+    const nrm = c.clone().sub(head).normalize();
+    // если прядь почти параллельна нормали, базис вырождается — подстраховка
+    const bin = new THREE.Vector3().crossVectors(tan, nrm);
+    if (bin.lengthSq() < 1e-6) bin.crossVectors(tan, up);
+    bin.normalize();
+    const n = new THREE.Vector3().crossVectors(bin, tan).normalize();
+    const r = (opts.r0 + (opts.r1 - opts.r0) * t) * (t > 0.85 ? 1 - (t - 0.85) * 3.2 : 1);
+    for (let j = 0; j <= radial; j++) {
+      const a = (j / radial) * TAU;
+      const ox = n.x * Math.cos(a) * r * flat + bin.x * Math.sin(a) * r;
+      const oy = n.y * Math.cos(a) * r * flat + bin.y * Math.sin(a) * r;
+      const oz = n.z * Math.cos(a) * r * flat + bin.z * Math.sin(a) * r;
+      pos.push(c.x + ox, c.y + oy, c.z + oz);
+    }
+  }
+  const row = radial + 1;
+  for (let i = 0; i < segs; i++) {
+    for (let j = 0; j < radial; j++) {
+      const a = i * row + j;
+      const b = a + 1;
+      const cc = a + row;
+      const d = cc + 1;
+      idx.push(a, cc, b, b, cc, d);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.castShadow = true;
+  return mesh;
 }
 
 /**
@@ -340,55 +413,155 @@ export function buildHair(
       break;
     }
     case 'shaggy': {
-      // «Взлохмаченная» короткая стрижка по карточке KAI: рваная чёлка,
-      // пряди у висков и торчащие кончики по всей кромке — не горшок.
-      bangs(7, 1.02, 0.30, 0.075);
-      sideLock(1, 0.05, 0.05, 0.022);
-      sideLock(-1, 0.05, 0.05, 0.022);
-      for (const side of [-1, 1] as const) {
-        // длинная прядь у виска, почти до скулы
-        add(
-          patch(shape, {
-            u0: side * 0.55, u1: side * 1.05, v0: 0.42, v1: -0.55,
-            grow: 0.028, segU: 6, segV: 7, taper: 0.4, tipGrow: 0.02,
-            material: side > 0 ? main : dark,
+      // Kai по карточке @octo__pie: отросший «шэг» до скул, длинная чёлка-
+      // вихрь через лоб справа налево, прикрытые уши, подвёрнутые кончики на
+      // затылке. Пряди собраны объёмными `lock`-ми: клинья-патчи лежали ровно
+      // по черепу и давали стрижку «под горшок» с гладкой кромкой.
+      const fringe: Array<[number, number, number, number, number, THREE.Material]> = [
+        // u корня, u конца, v конца, радиус, отступ, материал
+        // правый висок открыт: чёлка начинается выше и уходит налево — как на
+        // карточке, где висок и часть лба видны, а не занавешены до бровей
+        [0.52, 0.16, 0.52, 0.019, 0.018, main],
+        [0.40, -0.06, 0.34, 0.021, 0.019, main],
+        [0.30, -0.28, 0.16, 0.022, 0.020, main],
+        [0.24, -0.52, 0.02, 0.023, 0.021, main],
+        [0.18, -0.74, -0.06, 0.023, 0.022, main],
+        [0.12, -0.96, 0.02, 0.022, 0.023, dark],
+        [0.06, -1.16, -0.10, 0.021, 0.024, dark],
+      ];
+      for (const [u0, u1, vEnd, r, grow, mat] of fringe) {
+        g.add(
+          lock(shape, mat, {
+            path: [
+              [u0, 1.02, grow - 0.006],
+              [u0 + (u1 - u0) * 0.35, 0.72, grow],
+              [u0 + (u1 - u0) * 0.72, 0.38, grow + 0.004],
+              [u1, vEnd, grow + 0.008],
+            ],
+            r0: r, r1: 0.007, flat: 0.5, segs: 12,
           }),
-          main,
         );
       }
-      // торчащие пряди по кромке: от затылка до висков, разной длины
-      for (let i = 0; i < 14; i++) {
-        const a = Math.PI - 2.2 + (i / 13) * 4.4;
-        const v = 0.45 + ((i * 0.41) % 1) * 0.5;
-        const p = onShell(shape, a, v, 0.028);
-        const len = shape.rx * (0.3 + ((i * 0.53) % 1) * 0.22);
-        const tuft = new THREE.Mesh(new THREE.ConeGeometry(shape.rx * 0.12, len, 4), i % 3 === 0 ? dark : main);
+      // короткая сторона: пара прядей у правого виска, иначе он лысый
+      for (let i = 0; i < 2; i++) {
+        g.add(
+          lock(shape, i ? dark : main, {
+            path: [
+              [0.98 + i * 0.1, 0.92, 0.024],
+              [1.12 + i * 0.1, 0.5, 0.028],
+              [1.06 + i * 0.12, 0.12 - i * 0.1, 0.032],
+            ],
+            r0: 0.026, r1: 0.008, flat: 0.5, segs: 10,
+          }),
+        );
+      }
+      // виски и уши: волосы до скулы, кончик подвёрнут наружу
+      for (const side of [-1, 1] as const) {
+        g.add(
+          lock(shape, main, {
+            path: [
+              [side * 1.18, 0.86, 0.018],
+              [side * 1.32, 0.34, 0.022],
+              [side * 1.27, -0.28, 0.026],
+              [side * 1.22, -0.5, 0.022],
+            ],
+            r0: 0.032, r1: 0.008, flat: 0.42, segs: 12,
+          }),
+        );
+      }
+      // пряди поверх темени: гладкий купол оболочки без них читается шлемом
+      for (let i = 0; i < 4; i++) {
+        const u0 = 0.5 - i * 0.32;
+        g.add(
+          lock(shape, i % 2 ? dark : main, {
+            path: [
+              [u0, 1.3, 0.020],
+              [u0 - 0.2, 1.02, 0.024],
+              [u0 - 0.42, 0.72, 0.026],
+            ],
+            r0: 0.03, r1: 0.012, flat: 0.5, segs: 8,
+          }),
+        );
+      }
+      // затылок: короткий объём и подвёрнутые наружу кончики
+      add(
+        patch(shape, { u0: 1.55, u1: TAU - 1.55, v0: -0.56, v1: 0.4, grow: 0.026, segU: 12, segV: 6, taper: 0.8, material: main }),
+        main,
+      );
+      for (let i = 0; i < 6; i++) {
+        const a = Math.PI - 1.35 + (i / 5) * 2.7;
+        g.add(
+          lock(shape, i % 3 === 0 ? dark : main, {
+            path: [
+              [a, 0.3, 0.026],
+              [a + 0.05 * (i % 2 ? 1 : -1), -0.16, 0.032],
+              [a + 0.1 * (i % 2 ? 1 : -1), -0.52, 0.030],
+            ],
+            r0: 0.029, r1: 0.007, flat: 0.5, segs: 9,
+          }),
+        );
+      }
+      // пара торчащих прядей у темени (не венец по всей кромке)
+      for (let i = 0; i < 3; i++) {
+        const a = 0.5 + i * 0.5;
+        const v = 1.05 + (i % 2) * 0.1;
+        const p = onShell(shape, a, v, 0.03);
+        const len = shape.rx * (0.2 + ((i * 0.37) % 0.1));
+        const tuft = new THREE.Mesh(new THREE.ConeGeometry(shape.rx * 0.07, len, 4), i === 1 ? dark : main);
         tuft.position.copy(p);
         const out = p.clone().sub(new THREE.Vector3(shape.cx, shape.cy, shape.cz)).normalize();
-        out.add(new THREE.Vector3(0, 0.75, 0)).normalize();
+        out.add(new THREE.Vector3(-0.45, 0.8, -0.2)).normalize();
         tuft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), out);
         g.add(tuft);
       }
       break;
     }
     case 'bob': {
-      bangs(5, 0.95, 0.32, 0.05);
-      // боб: виски зависают над скулами, кончики чуть внутрь. Верх пряди
-      // обязательно перекрывает купол (v1 0.58 против 0.22 у оболочки),
-      // иначе между виском и теменем остаётся щель и прядь читается как
-      // отдельный «парик», висящий у щеки.
+      // Mimi по карточке: розовый боб до скул с подвёрнутыми кончиками и
+      // длинными прядями у лица. Прежний вариант был ровной «чашей» с гладкой
+      // кромкой — на рендере это читалось париком, а не волосами.
+      add(patch(shape, { u0: 1.5, u1: TAU - 1.5, v0: -0.78, v1: 0.45, grow: 0.030, segU: 12, segV: 6, taper: 0.9, material: main }), main);
+      // чёлка с пробором: пряди уходят от середины лба к вискам
+      for (let i = 0; i < 3; i++) {
+        for (const side of [-1, 1] as const) {
+          g.add(
+            lock(shape, i === 2 ? dark : main, {
+              path: [
+                [side * (0.06 + i * 0.04), 0.98, 0.024],
+                [side * (0.3 + i * 0.16), 0.62, 0.028],
+                [side * (0.62 + i * 0.2), 0.16 - i * 0.06, 0.032],
+                [side * (0.8 + i * 0.18), -0.12 - i * 0.05, 0.034],
+              ],
+              r0: 0.026, r1: 0.008, flat: 0.5, segs: 12,
+            }),
+          );
+        }
+      }
+      // длинные пряди у лица до плеча + подвёрнутый кончик
       for (const side of [-1, 1] as const) {
-        add(
-          patch(shape, {
-            u0: side * 0.34, u1: side * 1.45, v0: -0.42, v1: 0.58,
-            grow: 0.020, segU: 9, segV: 8, taper: 0.55, tipGrow: 0.014,
-            material: main,
+        g.add(
+          lock(shape, main, {
+            path: [
+              [side * 1.16, 0.86, 0.020],
+              [side * 1.34, 0.28, 0.026],
+              [side * 1.28, -0.42, 0.030],
+              [side * 1.16, -0.86, 0.026],
+            ],
+            r0: 0.034, r1: 0.010, flat: 0.42, segs: 12,
           }),
-          main,
         );
       }
-      // затылок объёмнее — боб не обтягивает череп
-      add(patch(shape, { u0: 1.5, u1: TAU - 1.5, v0: -0.75, v1: 0.4, grow: 0.032, segU: 12, segV: 6, material: main }), main);
+      // подвёрнутые наружу кончики по кромке — силуэт «волной», а не юбкой
+      for (let i = 0; i < 7; i++) {
+        const a = Math.PI - 1.5 + (i / 6) * 3.0;
+        const p = onShell(shape, a, -0.62 - ((i * 0.19) % 0.12), 0.034);
+        const len = shape.rx * (0.22 + ((i * 0.43) % 0.14));
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(shape.rx * 0.08, len, 5), i % 3 === 0 ? dark : main);
+        const out = new THREE.Vector3(Math.sin(a) * 0.8, -0.35, Math.cos(a) * 0.8).normalize();
+        tip.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), out);
+        tip.position.copy(p).addScaledVector(out, len * 0.4);
+        g.add(tip);
+      }
       break;
     }
     case 'long': {
