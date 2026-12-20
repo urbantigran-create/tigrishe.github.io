@@ -19,7 +19,7 @@ import {
 import { setLang, t, ls, type LString } from './core/i18n';
 import { runChapter, type ChapterHost, type Area, type NpcConfig } from './story/chapters';
 import { CITY, ROOMS } from './world/city';
-import { CHAPTERS, NOTES, ACHIEVEMENTS, PEOPLE } from './story/types';
+import { CHAPTERS, EPILOGUES, NOTES, ACHIEVEMENTS, PEOPLE } from './story/types';
 import * as T from './world/textures';
 import { createRenderer } from './core/renderer';
 import { BUILD } from './core/build';
@@ -735,11 +735,13 @@ export class Game {
     this.paused = false;
     this.ui.closeScreen();
     this.ui.clear();
-    this.save.progress.chapter = 2;
+    // свободная прогулка начинается там, где кончился сюжет
+    const lastChapter = CHAPTERS.length - 1;
+    this.save.progress.chapter = lastChapter;
     this.persist();
     this.world.setMood('sunset');
     this.audio.startMusic('roof');
-    this.ui.setChapter(3, ls(CHAPTERS[2].title));
+    this.ui.setChapter(lastChapter + 1, ls(CHAPTERS[lastChapter].title));
     this.ui.setObjective(t('ui.tips_title'), this.input.touchMode ? t('ui.tips_mobile') : t('ui.tips_pc'));
     this.ui.setBond(this.save.progress.stats.bondChips, this.save.progress.stats.bondMimi);
     const spots: [string, [number, number, number]][] = [
@@ -1132,6 +1134,7 @@ export class Game {
       bond: (who, amount) => this.addBond(who, amount),
       flag: (key, value) => { this.save.progress.flags[key] = value; this.persist(); },
       toast: (text) => this.ui.toast(ls(text), 3000),
+      unlock: (id) => this.unlock(id),
       ending: (index) => this.chapterEnding(index),
       camSpot: async (pos, look, time = 1800) => {
         this.rig.cutTo(new THREE.Vector3(...pos), new THREE.Vector3(...look));
@@ -1184,7 +1187,7 @@ export class Game {
     const choice = await this.finalScreen(
       last ? ls({ ru: 'Конец первой арки', en: 'End of the first arc' }) : `${t('ui.chapter_done')} · ${ls(CHAPTERS[index].title)}`,
       last
-        ? ls({ ru: 'На стенде восемь кадров. На самом большом — Чипс у парапета, за секунду до того, как он повернулся.', en: 'Eight photos on the stand. The biggest one: Chips by the parapet, a second before he turned around.' })
+        ? ls(EPILOGUES[index] ?? { ru: 'На стенде восемь кадров.', en: 'Eight frames on the stand.' })
         : ls({ ru: 'Сохранено. Следующая глава уже открыта.', en: 'Saved. The next chapter is unlocked.' }),
       last
         ? [

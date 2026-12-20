@@ -79,6 +79,20 @@ export const CHAPTERS: ChapterMeta[] = [
     subtitle: { ru: 'Закат, крыша и разговор, который ты откладывал три недели.', en: 'Sunset, the rooftop, and the conversation you postponed for three weeks.' },
     mood: 'sunset',
   },
+  {
+    index: 3,
+    title: { ru: 'Восемь кадров', en: 'Eight frames' },
+    subtitle: { ru: 'Утро выставки. Один большой кадр в центре — и его выбираешь ты.', en: 'The morning of the exhibition. One big frame in the middle — and you choose it.' },
+    mood: 'day',
+  },
+];
+
+/** Финальный экран после последней главы: у каждой свой текст. */
+export const EPILOGUES: LString[] = [
+  { ru: 'Дверь открывается. Школа входит и разглядывает себя.', en: 'The door opens. The school walks in and looks at itself.' },
+  { ru: 'Восемь кадров. Восемь способов не отвернуться.', en: 'Eight frames. Eight ways of not looking away.' },
+  { ru: 'Закат догорел. Разговор остался.', en: 'The sunset burned out. The conversation stayed.' },
+  { ru: 'На стенде восемь кадров. На самом большом — Чипс у парапета, за секунду до того, как он повернулся.', en: 'Eight photos on the stand. The biggest one: Chips by the parapet, a second before he turned around.' },
 ];
 
 export interface NoteDef {
@@ -160,7 +174,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'beat_van', title: { ru: 'Не в этот раз, Ван', en: 'Not today, Van' }, desc: { ru: 'Обыграй Вана на площадке.', en: 'Beat Van on the court.' } },
   { id: 'chips_bond', title: { ru: 'Ближе', en: 'Closer' }, desc: { ru: 'Доверие Чипса достигло 70.', en: 'Chips’ trust reached 70.' } },
   { id: 'all_notes', title: { ru: 'Внимательный', en: 'Observant' }, desc: { ru: 'Найди все шесть заметок.', en: 'Find all six notes.' } },
-  { id: 'the_end', title: { ru: 'Рикошет сердца', en: 'Rebound of the heart' }, desc: { ru: 'Пройди все три главы.', en: 'Finish all three chapters.' } },
+  { id: 'the_end', title: { ru: 'Рикошет сердца', en: 'Rebound of the heart' }, desc: { ru: 'Пройди все четыре главы.', en: 'Finish all four chapters.' } },
+  { id: 'exhibition', title: { ru: 'На стенде', en: 'On the wall' }, desc: { ru: 'Доведи выставку до открытия.', en: 'Get the exhibition to opening night.' } },
 ];
 
 export const PEOPLE: { id: string; name: LString; role: LString; desc: LString }[] = [

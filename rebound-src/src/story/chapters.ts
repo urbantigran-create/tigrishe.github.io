@@ -27,6 +27,7 @@ export interface ChapterHost {
   bond(who: 'chips' | 'mimi', amount: number): void;
   flag(key: string, value: string | number | boolean): void;
   toast(text: LString): void;
+  unlock(id: string): void;
   ending(index: number): Promise<void>;
   camSpot(pos: [number, number, number], look: [number, number, number], time?: number): Promise<void>;
 }
@@ -42,8 +43,10 @@ export async function runChapter(index: number, host: ChapterHost): Promise<void
     await runChapter1(host);
   } else if (index === 1) {
     await runChapter2(host);
-  } else {
+  } else if (index === 2) {
     await runChapter3(host);
+  } else {
+    await runChapter4(host);
   }
 }
 
@@ -142,6 +145,39 @@ async function runChapter3(host: ChapterHost) {
   await host.dialog('ch3_final');
   host.flag('ch3_done', true);
   await host.ending(2);
+}
+
+/** Глава 4: выставка. Восемь кадров, главный выбирает игрок. */
+async function runChapter4(host: ChapterHost) {
+  host.mood('day');
+  host.npc('mimi', { x: -101.6, z: -36.4, visible: true, emo: 'smile', facePlayer: true });
+  host.npc('dawn', { x: -96.4, z: -37.6, visible: true, emo: 'smug', facePlayer: false });
+  host.npc('chips', { visible: false });
+  host.npc('van', { visible: false });
+  host.npc('noah', { visible: false });
+  await host.teleport('hall', -100, 0, -34.4, Math.PI);
+  await host.card(4, CHAPTERS[3].title, CHAPTERS[3].subtitle);
+  await host.dialog('ch4_open');
+  await host.objective({ ru: 'Донеси папку до стенда', en: 'Carry the folder to the stand' },
+    { ru: 'Восемь мест, одно большое — по центру', en: 'Eight spots, one big one in the middle' },
+    new THREE.Vector3(-100, 0, -36.2), 2.2);
+  await host.dialog('ch4_stand');
+  await host.dialog('ch4_hang');
+  host.npc('van', { x: -103.2, z: -33.2, visible: true, emo: 'angry', facePlayer: true });
+  await host.dialog('ch4_van');
+  host.npc('chips', { x: -98.2, z: -33.6, visible: true, emo: 'smile', facePlayer: true });
+  await host.dialog('ch4_chips');
+  host.bond('chips', 6);
+  await host.dialog('ch4_after');
+  await host.objective({ ru: 'Сними открытие', en: 'Shoot the opening' },
+    { ru: 'Школа входит. Два кадра', en: 'The school walks in. Two frames' },
+    new THREE.Vector3(-100, 0, -34.0), 3.4);
+  await host.photo(2, 60, ['mimi', 'chips', 'van', 'dawn'], {
+    ru: 'Открытие: два кадра', en: 'The opening: two frames',
+  });
+  host.unlock('exhibition');
+  host.flag('ch4_done', true);
+  await host.ending(3);
 }
 
 export function chapterCount() { return CHAPTERS.length; }

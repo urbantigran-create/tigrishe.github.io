@@ -4,6 +4,7 @@
  * through all three chapters, clicking through dialogue and mini-games.
  */
 import { JSDOM } from 'jsdom';
+import { chapterCount } from '../src/story/chapters';
 import { createCanvas } from '@napi-rs/canvas';
 
 const realSetTimeout = globalThis.setTimeout.bind(globalThis);
@@ -172,7 +173,8 @@ for (let frame = 0; frame < 6000; frame++) {
 
 const p = game.save.progress;
 console.log('  progress:', JSON.stringify({
-  ch1: !!p.flags.ch1_done, ch2: !!p.flags.ch2_done, ch3: !!p.flags.ch3_done,
+  ch1: !!p.flags.ch1_done, ch2: !!p.flags.ch2_done, ch3: !!p.flags.ch3_done, ch4: !!p.flags.ch4_done,
+  chapters: chapterCount(),
   finished: p.finished, notes: p.notes.length, photos: p.photos.length,
   shots: p.stats.shots, bond: p.stats.bondChips, achievements: p.achievements.length,
   screens: endScreens, chapter: p.chapter,
@@ -180,6 +182,8 @@ console.log('  progress:', JSON.stringify({
 if (p.flags.ch1_done) ok('chapter 1 completed'); else fail('chapter 1 did not complete');
 if (p.flags.ch2_done) ok('chapter 2 completed'); else fail('chapter 2 did not complete');
 if (p.flags.ch3_done) ok('chapter 3 completed'); else fail('chapter 3 did not complete');
+if (p.flags.ch4_done) ok('chapter 4 completed'); else fail('chapter 4 did not complete');
+if (p.achievements.includes('exhibition')) ok('exhibition achievement unlocked'); else fail('exhibition achievement missing');
 if (p.stats.shots > 0) ok('basketball shots were taken'); else fail('no basketball shots');
 if (endScreens > 0) ok('chapter end screens appeared'); else fail('no chapter end screens');
 if (document.getElementById('ui')!.children.length > 0) ok('UI is alive'); else fail('UI is empty');

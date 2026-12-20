@@ -304,6 +304,137 @@ export const DIALOGUE: Record<string, DNode> = {
     next: null,
   },
 
+  // ══════════ CHAPTER 4 ══════════
+  ch4_open: {
+    id: 'ch4_open',
+    lines: [
+      { who: 'narr', text: { ru: 'Утро выставки. В папке восемь кадров, в кармане скотч. Руки холодные так, будто я несу не бумагу, а чужую тайну.', en: 'The morning of the exhibition. Eight prints in the folder, tape in my pocket. My hands are cold, as if I were carrying someone’s secret instead of paper.' } },
+      { who: 'mimi', text: { ru: 'Ты опоздал на семь минут. Это рекорд: обычно ты опаздываешь на десять.', en: 'You’re seven minutes late. That’s a record — usually it’s ten.' }, emo: 'smile' },
+      { who: 'kai', text: { ru: 'Я шёл медленно, чтобы не помять.', en: 'I walked slowly so the prints wouldn’t crease.' }, emo: 'shy' },
+      { who: 'mimi', text: { ru: 'Или чтобы отложить. Давай, вешаем.', en: 'Or to put it off. Come on, we’re hanging them.' }, emo: 'smug' },
+      { who: 'dawn', text: { ru: 'Ставлю на то, что он повесит всё криво и будет делать вид, что так задумано.', en: 'My money’s on him hanging everything crooked and pretending it was intentional.' }, emo: 'laugh' },
+    ],
+    next: 'ch4_stand',
+  },
+  ch4_stand: {
+    id: 'ch4_stand',
+    lines: [
+      { who: 'mimi', text: { ru: 'Восемь мест. Одно большое, по центру, остальные вокруг. Главный кадр выбираешь ты. Я не помогаю.', en: 'Eight spots. One big one in the middle, the rest around it. You choose the main frame. I’m not helping.' }, emo: 'soft' },
+      { who: 'kai', text: { ru: 'Ты никогда не помогаешь. Ты потом говоришь «я же говорила».', en: 'You never help. You just say “told you so” afterwards.' }, emo: 'smile' },
+      { who: 'mimi', text: { ru: 'Это тоже помощь. Просто позже.', en: 'That’s help too. Just later.' }, emo: 'smug' },
+    ],
+    choices: [
+      { text: { ru: 'Поставить в центр Чипса у парапета', en: 'Put Chips by the parapet in the middle' }, next: 'ch4_stand_a', chips: 8, flag: 'ch4_big=chips' },
+      { text: { ru: 'Пустую площадку в шесть утра', en: 'The empty court at six in the morning' }, next: 'ch4_stand_b', flag: 'ch4_big=court' },
+      { text: { ru: 'Дверь школы, из которой все выходят', en: 'The school door everyone comes out of' }, next: 'ch4_stand_c', flag: 'ch4_big=door' },
+    ],
+  },
+  ch4_stand_a: {
+    id: 'ch4_stand_a',
+    lines: [
+      { who: 'dawn', text: { ru: 'О. Так ты всё-таки смелый.', en: 'Oh. So you’re brave after all.' }, emo: 'smug' },
+      { who: 'mimi', text: { ru: 'Это не смелость. Это он наконец перестал прятаться за горизонтом.', en: 'That’s not bravery. That’s him finally stopping hiding behind the horizon.' }, emo: 'soft' },
+      { who: 'kai', text: { ru: 'Он ещё не видел.', en: 'He hasn’t seen it yet.' }, emo: 'shy' },
+      { who: 'mimi', text: { ru: 'Увидит.', en: 'He will.' }, emo: 'smile' },
+    ],
+    next: 'ch4_hang',
+  },
+  ch4_stand_b: {
+    id: 'ch4_stand_b',
+    lines: [
+      { who: 'dawn', text: { ru: 'Площадка без людей. Смело. Или грустно. Я ещё не решила.', en: 'A court with no people on it. Bold. Or sad. I haven’t decided.' }, emo: 'neutral' },
+      { who: 'kai', text: { ru: 'Там был свет и тишина. Мне этого хватило.', en: 'There was light and quiet. That was enough for me.' }, emo: 'neutral' },
+      { who: 'mimi', text: { ru: 'Хорошо. Только помни: на выставку придут люди, а не тишина.', en: 'Fine. Just remember: people are coming to the exhibition, not quiet.' }, emo: 'smile' },
+      { who: 'kai', text: { ru: 'Тогда пусть будет тишина, в которую они зайдут.', en: 'Then let it be the quiet they walk into.' }, emo: 'smug' },
+    ],
+    next: 'ch4_hang',
+  },
+  ch4_stand_c: {
+    id: 'ch4_stand_c',
+    lines: [
+      { who: 'dawn', text: { ru: 'Все выходят из одной двери. Как в жизни.', en: 'Everyone comes out of one door. Just like life.' }, emo: 'smug' },
+      { who: 'mimi', text: { ru: 'Это сработает. Но скучновато. Держи вторую мысль наготове.', en: 'It’ll work. But it’s a bit safe. Keep a second thought ready.' }, emo: 'neutral' },
+      { who: 'kai', text: { ru: 'У меня всегда наготове вторая мысль. Просто она хуже первой.', en: 'I always have a second thought ready. It’s just worse than the first.' }, emo: 'laugh' },
+    ],
+    next: 'ch4_hang',
+  },
+  ch4_hang: {
+    id: 'ch4_hang',
+    lines: [
+      { who: 'narr', text: { ru: 'Скотч липнет к пальцам. Семь маленьких кадров встают вокруг большого, как люди, которые ждут, когда кто-то заговорит первым.', en: 'The tape sticks to my fingers. Seven small frames take their places around the big one, like people waiting for someone to speak first.' } },
+      { who: 'mimi', text: { ru: 'Криво. Но не так криво, как я думала.', en: 'Crooked. But not as crooked as I expected.' }, emo: 'smile' },
+      { who: 'kai', text: { ru: 'Это композиция.', en: 'It’s composition.' }, emo: 'smug' },
+      { who: 'mimi', text: { ru: 'Это скотч. Но пусть будет композиция.', en: 'It’s tape. But let’s call it composition.' }, emo: 'laugh' },
+    ],
+    next: 'ch4_van',
+  },
+  ch4_van: {
+    id: 'ch4_van',
+    lines: [
+      { who: 'van', text: { ru: 'Хан. Восемь кадров — и ни одного с командой. Ты вообще знаешь, что у нас есть команда?', en: 'Han. Eight frames and not one with the team. Do you even know we have a team?' }, emo: 'angry' },
+      { who: 'kai', text: { ru: 'Ты на третьем слева. Бросаешь.', en: 'You’re third from the left. Shooting.' }, emo: 'neutral' },
+      { who: 'van', text: { ru: '…Где?', en: '…Where?' }, emo: 'surprise' },
+      { who: 'kai', text: { ru: 'Там, где ты в воздухе. Я снял, как ты бросаешь, а не как ты позируешь.', en: 'Where you’re in the air. I shot you shooting, not you posing.' }, emo: 'soft' },
+      { who: 'van', text: { ru: 'Почему ты мне не сказал?', en: 'Why didn’t you tell me?' }, emo: 'neutral' },
+      { who: 'kai', text: { ru: 'Ты бы начал позировать.', en: 'You’d have started posing.' }, emo: 'smile' },
+      { who: 'van', text: { ru: 'Ладно. Не позорь меня, фотограф.', en: 'Fine. Don’t embarrass me, photographer.' }, emo: 'smug' },
+    ],
+    next: 'ch4_chips',
+  },
+  ch4_chips: {
+    id: 'ch4_chips',
+    lines: [
+      { who: 'chips', text: { ru: 'Мими сказала, что я на стене. В натуральную величину.', en: 'Mimi says I’m on the wall. Life-size.' }, emo: 'smile' },
+      { who: 'kai', text: { ru: 'Не в натуральную. Ты выше.', en: 'Not life-size. You’re taller.' }, emo: 'shy' },
+      { who: 'chips', text: { ru: 'Врун.', en: 'Liar.' }, emo: 'laugh' },
+      { who: 'chips', text: { ru: 'Почему этот? Восемь кадров, а главный — я.', en: 'Why this one? Eight frames, and the main one is me.' }, emo: 'soft' },
+    ],
+    choices: [
+      { text: { ru: '«Потому что там ты настоящий»', en: '“Because that’s the real you there”' }, chips: 10, next: 'ch4_chips_a' },
+      { text: { ru: '«Потому что там хороший свет»', en: '“Because the light was good”' }, chips: 3, next: 'ch4_chips_b' },
+      { text: { ru: '«Не знаю. Просто не смог выбрать другой»', en: '“I don’t know. I just couldn’t pick another”' }, chips: 7, next: 'ch4_chips_c' },
+    ],
+  },
+  ch4_chips_a: {
+    id: 'ch4_chips_a',
+    lines: [
+      { who: 'chips', text: { ru: 'Настоящий. Он даже не смотрит в камеру.', en: 'The real me. He isn’t even looking at the camera.' }, emo: 'soft' },
+      { who: 'kai', text: { ru: 'Поэтому и настоящий.', en: 'That’s why he’s real.' }, emo: 'shy' },
+      { who: 'chips', text: { ru: 'Знаешь, что самое смешное? Я его помню. Это было за секунду до того, как я повернулся.', en: 'You know what’s funny? I remember it. It was a second before I turned around.' }, emo: 'smile' },
+      { who: 'kai', text: { ru: 'Значит, кадр всё-таки получился.', en: 'Then the shot worked after all.' }, emo: 'smile' },
+    ],
+    next: 'ch4_after',
+  },
+  ch4_chips_b: {
+    id: 'ch4_chips_b',
+    lines: [
+      { who: 'chips', text: { ru: 'Свет. Ну конечно.', en: 'The light. Of course.' }, emo: 'laugh' },
+      { who: 'chips', text: { ru: 'Я иногда думаю, что ты видишь людей только через объектив.', en: 'Sometimes I think you only see people through a lens.' }, emo: 'neutral' },
+      { who: 'kai', text: { ru: 'Я вижу их лучше через объектив.', en: 'I see them better through a lens.' }, emo: 'sad' },
+      { who: 'chips', text: { ru: 'Тогда однажды попробуй без. Я не кусаюсь.', en: 'Then try without one sometime. I don’t bite.' }, emo: 'soft' },
+    ],
+    next: 'ch4_after',
+  },
+  ch4_chips_c: {
+    id: 'ch4_chips_c',
+    lines: [
+      { who: 'chips', text: { ru: 'Не смог выбрать другой. Это, знаешь, лучше, чем «хороший свет».', en: 'Couldn’t pick another. You know, that’s better than “good light.”' }, emo: 'smile' },
+      { who: 'kai', text: { ru: 'Я не умею говорить красиво.', en: 'I’m not good at saying things nicely.' }, emo: 'shy' },
+      { who: 'chips', text: { ru: 'Ты умеешь говорить честно. Красиво — переоценено.', en: 'You’re good at saying things honestly. Nicely is overrated.' }, emo: 'soft' },
+    ],
+    next: 'ch4_after',
+  },
+  ch4_after: {
+    id: 'ch4_after',
+    lines: [
+      { who: 'mimi', text: { ru: 'Двадцать минут до открытия. Кай, ты фотограф или где?', en: 'Twenty minutes to opening. Kai, are you a photographer or what?' }, emo: 'smile' },
+      { who: 'kai', text: { ru: 'Где.', en: 'What.' }, emo: 'smile' },
+      { who: 'chips', text: { ru: 'Тогда иди снимай. Я подержу дверь.', en: 'Then go shoot. I’ll hold the door.' }, emo: 'laugh' },
+      { who: 'narr', text: { ru: 'За дверью уже шумит школа. Я поднимаю камеру и впервые за три недели не ищу, куда спрятаться.', en: 'Behind the door the school is already loud. I raise the camera and, for the first time in three weeks, I’m not looking for somewhere to hide.' } },
+    ],
+    next: null,
+  },
+
   // ══════════ FREE ROAM ══════════
   amb_chips: {
     id: 'amb_chips',
