@@ -800,6 +800,7 @@ export class Game {
     this.freeRoam = true;
     this.scheduleT = 0;
     this.scheduleStep = 0;
+    this.refreshSideQuest();
     this.paused = false;
     this.ui.closeScreen();
     this.ui.clear();
@@ -828,6 +829,7 @@ export class Game {
     this.rig.yaw = 0;
     this.rig.follow();
     this.ui.setObjective(t('ui.free_roam'), t('ui.free_roam_hint'));
+    this.refreshSideQuest();
     this.ui.toast('★ ' + t('ui.free_roam'), 2600);
   }
 
@@ -1018,6 +1020,7 @@ export class Game {
           this.ui.toast(`📌 ${ls(q.title)} — ${t('ui.quest_started')}`, 3600);
           this.audio.chime();
           this.ui.setJournalBadge(this.save.progress.notes.length + this.quests.active().length);
+          this.refreshSideQuest();
         });
         return;
       }
@@ -1045,12 +1048,33 @@ export class Game {
     this.persist();
     this.ui.toast(`✓ ${ls(q.title)} — ${t('ui.quest_done')}`, 3600);
     this.audio.chime();
+    this.refreshSideQuest();
+  }
+
+  /** Строка активного задания в HUD: ближайший незакрытый шаг. */
+  private refreshSideQuest() {
+    const active = this.quests.active();
+    if (!active.length) { this.ui.setSideQuest(null); return; }
+    const view = this.quests.view().filter((v) => v.status === 'active' || v.status === 'ready');
+    const ready = view.find((v) => v.status === 'ready');
+    if (ready) {
+      const def = questById(ready.id);
+      this.ui.setSideQuest(`✓ ${def ? ls(def.title) : ready.id} — ${t('ui.quest_ready')}`);
+      return;
+    }
+    const first = view[0];
+    const def = questById(first.id);
+    const step = first.steps.find((st) => st.done < st.need);
+    const counter = step && step.need > 1 ? ` (${Math.min(step.done, step.need)}/${step.need})` : '';
+    this.ui.setSideQuest(
+      `📌 ${def ? ls(def.title) : first.id}${step ? `: ${ls(step.text)}` : ''}${counter}`,
+    );
   }
 
   /** Прогон события по активным заданиям; готовые подсвечиваем один раз. */
   private questEvent(ev: QuestEvent) {
     const ready = this.quests.event(ev);
-    if (!ready.length) return;
+    if (!ready.length) { this.refreshSideQuest(); return; }
     this.persist();
     for (const id of ready) {
       const def = this.quests.active().find((a) => a.id === id);

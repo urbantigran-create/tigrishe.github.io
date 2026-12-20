@@ -35,6 +35,7 @@ export class UI {
   root: HTMLElement;
   hud!: HTMLElement;
   private chapterChip!: HTMLElement;
+  private sideChip!: HTMLElement;
   private questCard!: HTMLElement;
   private questText!: HTMLElement;
   private questSub!: HTMLElement;
@@ -111,7 +112,8 @@ export class UI {
     this.questSub = el('div', 'q-sub');
     this.questCard.append(this.questText, this.questSub);
     this.questCard.classList.add('hidden');
-    tl.append(this.chapterChip, this.questCard);
+    this.sideChip = el('div', 'side-chip hidden');
+    tl.append(this.chapterChip, this.questCard, this.sideChip);
     this.hud.appendChild(tl);
 
     const tr = el('div', 'hud-top-right');
@@ -284,6 +286,16 @@ export class UI {
     this.questSub.textContent = sub;
     this.questSub.classList.toggle('done', Boolean(sub) && sub.startsWith('✓'));
     this.questCard.classList.remove('hidden');
+  }
+
+  /**
+   * Строка побочного задания под целью главы: одна активная строка, чтобы не
+   * занимать экран списком. `null` — задания нет, элемент прячется.
+   */
+  setSideQuest(text: string | null) {
+    if (!text) { this.sideChip.classList.add('hidden'); return; }
+    this.sideChip.textContent = text;
+    this.sideChip.classList.remove('hidden');
   }
 
   setObjectiveSub(sub: string) {
