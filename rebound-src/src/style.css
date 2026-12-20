@@ -356,3 +356,51 @@ input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 16p
 /* while the player drags the world to look around */
 body.looking, body.looking canvas { cursor: grabbing; }
 #crash-panel pre { max-height: 26vh; overflow: auto; }
+
+/* ═══ тренировки у щита (дриблинг, кадр на тайминг) ═══════════════════ */
+.training {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(10, 12, 16, 0.62);
+  backdrop-filter: blur(3px);
+  z-index: 40;
+  touch-action: none;
+}
+.training-card {
+  width: min(760px, 92vw);
+  padding: 14px 16px 12px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(28, 32, 42, 0.96), rgba(18, 21, 27, 0.98));
+  border: 1px solid rgba(244, 239, 230, 0.14);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  color: #f4efe6;
+}
+.training-title {
+  font: 700 20px/1.2 system-ui, sans-serif;
+  letter-spacing: 0.01em;
+}
+.training-sub {
+  margin-top: 3px;
+  font: 400 13px/1.35 system-ui, sans-serif;
+  color: rgba(244, 239, 230, 0.66);
+}
+.training-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 10px 0 8px;
+  border-radius: 12px;
+  background: #15161d;
+}
+.training-foot {
+  font: 500 12.5px/1.3 system-ui, sans-serif;
+  color: rgba(244, 239, 230, 0.55);
+  text-align: center;
+}
+@media (max-width: 720px) {
+  .training-card { width: 96vw; padding: 10px 11px 9px; border-radius: 14px; }
+  .training-title { font-size: 17px; }
+  .training-sub { font-size: 12px; }
+}

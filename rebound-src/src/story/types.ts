@@ -170,6 +170,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'gallery_8', title: { ru: 'Восемь мгновений', en: 'Eight moments' }, desc: { ru: 'Собери 8 снимков в галерее.', en: 'Collect 8 photos in the gallery.' } },
   { id: 'perfect_shot', title: { ru: 'Идеальный кадр', en: 'Perfect shot' }, desc: { ru: 'Сними кадр с оценкой 90 и выше.', en: 'Take a photo rated 90 or higher.' } },
   { id: 'hoop_3', title: { ru: 'Три из трёх', en: 'Three for three' }, desc: { ru: 'Забрось три мяча подряд.', en: 'Make three shots in a row.' } },
+  { id: 'train_s', title: { ru: 'Идеальный ритм', en: 'Perfect rhythm' }, desc: { ru: 'Пройди тренировку у щита на оценку S.', en: 'Finish a training drill with grade S.' } },
   { id: 'rebound_master', title: { ru: 'Хозяин отскока', en: 'Rebound master' }, desc: { ru: 'Поймай 5 подборов.', en: 'Catch 5 rebounds.' } },
   { id: 'beat_van', title: { ru: 'Не в этот раз, Ван', en: 'Not today, Van' }, desc: { ru: 'Обыграй Вана на площадке.', en: 'Beat Van on the court.' } },
   { id: 'chips_bond', title: { ru: 'Ближе', en: 'Closer' }, desc: { ru: 'Доверие Чипса достигло 70.', en: 'Chips’ trust reached 70.' } },

@@ -811,6 +811,54 @@ export class World {
     }
     this.addColliderBox(cx - w / 2 - 2.1, cz - 5, cx - w / 2 - 0.8, cz + 5);
 
+    // ── тренировочный щит у восточной трибуны ───────────────────────────
+    // Две мишени: дриблинг (мяч) и кадр на тайминг (затвор). К ним привязаны
+    // споты `trainDribble` и `trainFrame`; сами мини-игры — в systems/training.
+    {
+      const bx = cx + w / 2 + 2.6;
+      const postMat = toon('#6c7686');
+      for (const dz of [-1.5, 1.5]) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.3, 8), postMat);
+        post.position.set(bx, 1.15, cz + dz);
+        post.castShadow = true;
+        this.root.add(post);
+      }
+      const panel = this.boxMesh(0.08, 1.0, 3.2, toon('#25303c'), bx + 0.02, 1.9, cz);
+      this.root.add(panel);
+      // две таблички на щите: оранжевый мяч и бирюзовая рамка кадра
+      const ballIcon = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), toon('#e8622f'));
+      ballIcon.position.set(bx - 0.08, 2.0, cz - 0.85);
+      this.root.add(ballIcon);
+      const frameIcon = new THREE.Mesh(
+        new THREE.TorusGeometry(0.17, 0.035, 6, 18),
+        toon('#8fd3d6'),
+      );
+      frameIcon.position.set(bx - 0.08, 2.0, cz + 0.85);
+      frameIcon.rotation.y = Math.PI / 2;
+      this.root.add(frameIcon);
+      const sign = this.boxMesh(0.06, 0.26, 2.6, toon('#f4efe6'), bx - 0.04, 1.42, cz);
+      this.root.add(sign);
+      for (let i = 0; i < 3; i++) {
+        const ball = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10), toon(i === 1 ? '#df7f3f' : '#e8622f'));
+        ball.position.set(bx - 1.1, 0.13, cz - 1.9 + i * 0.34);
+        ball.castShadow = true;
+        this.root.add(ball);
+      }
+      this.addColliderBox(bx - 0.2, cz - 1.7, bx + 0.3, cz + 1.7);
+      this.spots['trainDribble'] = {
+        id: 'trainDribble',
+        pos: new THREE.Vector3(bx - 1.5, 0, cz - 1.4),
+        label: { ru: 'Тренировка: дриблинг', en: 'Training: dribbling' },
+        radius: 2.0,
+      };
+      this.spots['trainFrame'] = {
+        id: 'trainFrame',
+        pos: new THREE.Vector3(bx - 1.5, 0, cz + 1.4),
+        label: { ru: 'Тренировка: кадр на тайминг', en: 'Training: timed frame' },
+        radius: 2.0,
+      };
+    }
+
     // free-throw markers
     this.landmarks['court'] = floor;
   }

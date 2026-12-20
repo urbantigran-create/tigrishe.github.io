@@ -32,6 +32,8 @@ npx tsx scripts/input-probe.ts
 
 step 'задания: данные и счётчики шагов'
 npx tsx scripts/quest-probe.ts
+### тренировки у щита: дриблинг и кадр на тайминг
+npx tsx scripts/training-probe.ts
 
 step 'расписание: маршруты персонажей'
 npx tsx scripts/schedule-probe.ts

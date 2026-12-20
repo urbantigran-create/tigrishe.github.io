@@ -13,6 +13,7 @@ import { UI } from './systems/ui';
 import { DialogueSystem } from './systems/dialogue';
 import { PhotoSystem } from './systems/photo';
 import { BasketSystem } from './systems/basket';
+import { TrainingSystem, trainingToast } from './systems/training';
 import {
   loadSave, writeSave, freshSave, clearSave, type SaveData, type Settings,
 } from './core/save';
@@ -71,6 +72,7 @@ export class Game {
   dialogue: DialogueSystem;
   photo: PhotoSystem;
   basket: BasketSystem;
+  training: TrainingSystem;
   mode: Mode = 'boot';
 
   private marker: THREE.Group;
@@ -224,6 +226,30 @@ export class Game {
         if (res.made >= 3) this.unlock('hoop_3');
         this.persist();
         if (res.made > 0) this.questEvent({ kind: 'basket', made: res.made });
+      },
+    });
+
+    this.training = new TrainingSystem(this.ui.root, {
+      onFinish: (res) => {
+        const tr = this.save.progress.training;
+        tr.plays++;
+        const key = res.mode === 'dribble' ? 'dribble' : 'frame';
+        tr[key] = Math.max(tr[key], res.score);
+        this.save.progress.stats.shots += res.mode === 'frame' ? res.hits : 0;
+        if (res.grade === 'S') this.unlock('train_s');
+        this.persist();
+        this.ui.toast(trainingToast(res, tr[key]), 3600);
+      },
+      toast: (text, ms) => { if (text) this.ui.toast(text, ms ?? 2400); },
+      setLocked: (locked) => {
+        this.player.locked = locked;
+        this.input.setShootHeld(false);
+        this.syncLock();
+      },
+      sfx: (kind) => {
+        if (kind === 'hit') this.audio.swish();
+        else if (kind === 'miss') this.audio.footstep(true);
+        else this.audio.chime();
       },
     });
 
@@ -957,7 +983,7 @@ export class Game {
   }
 
   private updateInteractions() {
-    if (this.mode !== 'play' || this.paused || this.dialogue.active || this.basket.active || this.photo.active) {
+    if (this.mode !== 'play' || this.paused || this.dialogue.active || this.basket.active || this.photo.active || this.training.active) {
       this.ui.hidePrompt();
       this.interactTarget = null;
       return;
@@ -1115,6 +1141,12 @@ export class Game {
       case 'ballRack':
         void this.startPractice();
         break;
+      case 'trainDribble':
+        void this.startTraining('dribble');
+        break;
+      case 'trainFrame':
+        void this.startTraining('frame');
+        break;
       case 'notice':
         this.ui.toast(ls({ ru: '«Весенний фестиваль: нужен фотограф» — читай в дневнике', en: '“Spring festival: photographer wanted” — see the journal' }), 3200);
         this.collectNote('n1', false);
@@ -1184,6 +1216,19 @@ export class Game {
       default:
         break;
     }
+  }
+
+  /**
+   * Тренировка у щита: мини-игра поверх сцены.
+   * Герой замирает, камера остаётся на месте, управление возвращается по выходу.
+   */
+  private async startTraining(mode: 'dribble' | 'frame') {
+    if (this.training.active || this.basket.active || this.photo.active || this.dialogue.active) return;
+    this.ui.hidePrompt();
+    this.player.character.update(0, false, 0);
+    const res = await this.training.start(mode);
+    const best = mode === 'dribble' ? this.save.progress.training.dribble : this.save.progress.training.frame;
+    this.ui.toast(trainingToast(res, best), 3800);
   }
 
   private async startPractice() {
@@ -1575,13 +1620,23 @@ export class Game {
       return;
     }
 
+    // Тренировка у щита забирает кадр целиком: мини-игра рисует свой оверлей,
+    // а мир под ним стоит. Иначе пробел из мини-игры улетал бы в игру (прыжок,
+    // реплики катсцены), а Esc открывал паузу поверх оверлея.
+    if (this.training.active) {
+      this.training.update(dt);
+      this.animateNpcs(dt);
+      this.input.endFrame();
+      return;
+    }
+
     // global keys
     if (this.interactCooldown > 0) this.interactCooldown -= dt;
     if (this.input.consume('menu')) {
       if (this.photo.active) { this.photo.exit(); this.syncLock(); }
       else this.togglePause();
     }
-    if (this.input.consume('photo')) this.togglePhoto();
+    if (this.input.consume('photo') && !this.training.active) this.togglePhoto();
 
     this.rig.applyLook(look);
     // watchdog: a cutscene camera must never leave the player without an orbit

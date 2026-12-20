@@ -42,6 +42,8 @@ export interface Progress {
   photos: Photo[];
   seenTitles: number[];
   finished: boolean;
+  /** Тренировки у щита: лучшие очки по каждой мини-игре. */
+  training: { dribble: number; frame: number; plays: number };
 }
 
 export interface Photo {
@@ -77,6 +79,14 @@ export const defaultSettings: Settings = {
 };
 
 /** Задания: только известные формы, счётчики — неотрицательные целые. */
+/** Лучшие очки тренировок: числа 0…10000, иначе старый сейв без поля. */
+function sanitizeTraining(raw: unknown): Progress['training'] {
+  const rec = (raw ?? {}) as { dribble?: unknown; frame?: unknown; plays?: unknown };
+  const num = (v: unknown) =>
+    typeof v === 'number' && Number.isFinite(v) ? Math.min(10000, Math.max(0, Math.round(v))) : 0;
+  return { dribble: num(rec.dribble), frame: num(rec.frame), plays: num(rec.plays) };
+}
+
 function sanitizeQuests(raw: unknown): Progress['quests'] {
   const out: Progress['quests'] = {};
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
@@ -105,6 +115,7 @@ export function freshProgress(): Progress {
     photos: [],
     seenTitles: [],
     finished: false,
+    training: { dribble: 0, frame: 0, plays: 0 },
   };
 }
 
@@ -168,6 +179,7 @@ function sanitize(data: SaveData, chapters: number): SaveData {
     photos: Array.isArray(p.photos) ? p.photos.filter((ph) => ph && typeof ph.url === 'string').slice(-12) : [],
     stats: { ...base.stats, ...(p.stats ?? {}) },
     finished: p.finished === true,
+    training: sanitizeTraining(p.training),
   };
   data.version = typeof data.version === 'number' ? data.version : 1;
   return data;
