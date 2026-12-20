@@ -90,7 +90,8 @@ function shadePixel(nx: number, ny: number, nz: number) {
   // полусферический подмес: сверху небо, снизу отражение от земли
   const hemi = 0.5 + 0.5 * (ny / len);
   const base = 0.74 + 0.26 * hemi;
-  return base * shadeToon(ndotl);
+  // нижняя граница: вырожденные нормали на кончиках прядей иначе красят в чёрный
+  return Math.max(0.55, base * shadeToon(ndotl));
 }
 
 async function collect(char: HumanCharacter, yawDeg: number): Promise<Tri[]> {
@@ -290,7 +291,7 @@ function rasterize(tris: Tri[], w: number, h: number, pre?: Raster): Raster {
         if (!t.decal) depth[idx] = z;
 
         // свет на пиксель по интерполированной нормали
-        const sh = n0 && n1 && n2
+        const sh = t.decal ? 0.97 : n0 && n1 && n2
           ? shadePixel(
               w0 * n0[0] + w1 * n1[0] + w2 * n2[0],
               w0 * n0[1] + w1 * n1[1] + w2 * n2[1],

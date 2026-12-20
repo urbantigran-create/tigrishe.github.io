@@ -13,7 +13,8 @@
 import * as THREE from 'three';
 import { flat, toon } from './anime';
 import { FaceAtlas, type Emotion, type MouthShape } from './animeFace';
-import { buildFacePatch, buildGarment, indexBody, type BodyIndex } from './bodyKit';
+import { buildFacePatch, buildGarment, indexBody, type BodyIndex, type BodyRegion } from './bodyKit';
+import { buildHair as buildHairMesh, type HeadShape } from './hairKit';
 import { HumanBody, type BodyId } from './mhBody';
 import type { CharacterOptions } from './character';
 import { Character } from './character';
@@ -29,6 +30,8 @@ interface BodyMetrics {
   kneeY: number;
   shoulderY: number;
   headFrontZ: number;
+  headBackZ: number;
+  headHalfWidth: number;
   headCenter: THREE.Vector3;
 }
 
@@ -55,7 +58,9 @@ function metricsOf(body: HumanBody, height: number, info: BodyIndex): BodyMetric
     waistY: (hip.y || height * 0.53) + height * 0.055,
     kneeY: knee.y || height * 0.28,
     shoulderY: shoulder.y || height * 0.82,
-    headFrontZ: 0.09,
+    headFrontZ: headBox.isEmpty() ? 0.09 : headBox.max.z,
+    headBackZ: headBox.isEmpty() ? -0.05 : headBox.min.z,
+    headHalfWidth: headBox.isEmpty() ? 0.09 : Math.max(Math.abs(headBox.min.x), Math.abs(headBox.max.x)),
     headCenter: neck.clone(),
   };
 }
@@ -139,6 +144,7 @@ export class HumanCharacter {
       this.metrics = metricsOf(body, box.max.y - box.min.y, indexBody(body.mesh));
 
       this.dress(body);
+      this.dressDetails(body);
       this.buildFace(body);
       this.buildHair(body);
       this.buildAccessories(body);
@@ -264,6 +270,178 @@ export class HumanCharacter {
     );
   }
 
+  /**
+   * Детали костюма, которые и делают персонажа собой: расстёгнутая куртка или
+   * кардиган поверх футболки, капюшон худи, матросский воротник, принт на груди,
+   * бант, свисток. Всё — тонкие «слепки» с той же поверхности тела, поэтому
+   * сидит по анатомии и тянется тем же скелетом.
+   */
+  private dressDetails(body: HumanBody) {
+    const o = this.options;
+    const m = this.metrics!;
+    const h = m.height;
+    const src = body.mesh;
+    const info = indexBody(src);
+    const add = (mesh: THREE.SkinnedMesh | null) => {
+      if (mesh) body.root.add(mesh);
+    };
+
+    // верхняя одежда: пиджак (chips), кардиган (dawn, msjackson, maki), плед-рубашка (van)
+    const outer = o.outfit === 'jacket' || o.outfit === 'cardigan' || o.plaid;
+    if (outer) {
+      const outerMat = toon(o.plaid ? (o.accent ?? o.top) : o.accent ?? o.top, { doubleSide: true });
+      add(
+        buildGarment(src, {
+          name: 'outerwear',
+          material: outerMat,
+          thickness: 0.017,
+          coverage: (i, inf) => {
+            if (inf.region[i] !== 'torso') return 0;
+            const p = inf.pos[i];
+            if (p.y > m.shoulderY + h * 0.035) return 0;
+            if (p.y < m.hipY + h * 0.015) return 0;
+            // разрез по центру: видно футболку под курткой
+            if (p.z > 0.01 && Math.abs(p.x) < 0.032) return 0;
+            return 1;
+          },
+        }),
+      );
+      // воротник-стойка по линии шеи
+      const collar = new THREE.Mesh(
+        new THREE.TorusGeometry(m.eyeDist * 1.25, 0.016, 8, 24, Math.PI * 1.3),
+        outerMat,
+      );
+      collar.rotation.set(Math.PI / 2 + 0.12, 0, -Math.PI * 0.15);
+      collar.position.set(0, m.shoulderY + h * 0.03, -0.005);
+      this.boneSpace(body, 'neck01').add(collar);
+    }
+
+    // капюшон худи (kali)
+    if (o.outfit === 'hoodie') {
+      const hoodMat = toon(o.accent ?? o.top, { doubleSide: true });
+      const neck = this.boneSpace(body, 'neck01');
+      const roll = new THREE.Mesh(new THREE.TorusGeometry(m.eyeDist * 1.35, 0.028, 8, 26), hoodMat);
+      roll.rotation.x = Math.PI / 2;
+      roll.position.set(0, m.shoulderY + h * 0.042, 0.01);
+      neck.add(roll);
+      const bag = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), hoodMat);
+      bag.scale.set(m.eyeDist * 1.5, h * 0.075, 0.055);
+      bag.position.set(0, m.shoulderY + h * 0.005, -0.075);
+      neck.add(bag);
+      // карман-кенгуру: плоская накладка спереди
+      const pocketY = m.hipY + h * 0.05;
+      const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.085, 0.012), hoodMat);
+      pocket.position.set(0, pocketY, this.surfaceZ(info, pocketY) + 0.014);
+      this.boneSpace(body, 'spine03').add(pocket);
+    }
+
+    // матросский воротник (studentA)
+    if (o.outfit === 'sailor') {
+      const collarMat = toon(o.collar ?? o.accent ?? o.top, { doubleSide: true });
+      const flap = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.012, 0.13), collarMat);
+      flap.position.set(0, m.shoulderY + h * 0.035, -0.055);
+      flap.rotation.x = -0.18;
+      this.boneSpace(body, 'spine04').add(flap);
+      for (const side of [-1, 1] as const) {
+        const v = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.13, 0.012), collarMat);
+        v.position.set(side * m.eyeDist * 0.55, m.shoulderY - h * 0.03, 0.098);
+        v.rotation.z = side * 0.42;
+        this.boneSpace(body, 'spine04').add(v);
+      }
+    }
+
+    // принт на груди: смайлик у noah, «мордочка» у kai
+    if (o.print === 'smiley' || o.print === 'tummy') {
+      const tex = this.printTexture(o.print, o.accent ?? '#ffffff');
+      const size = h * (o.print === 'smiley' ? 0.055 : 0.045);
+      const plane = new THREE.Mesh(
+        new THREE.PlaneGeometry(size, size),
+        new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }),
+      );
+      const y = m.shoulderY - h * 0.155;
+      plane.position.set(0, y, this.surfaceZ(info, y) + 0.016);
+      this.boneSpace(body, 'spine03').add(plane);
+    }
+
+    // бант на воротнике (mimi)
+    if (o.bow || o.ribbon) {
+      const bowMat = flat(o.bow ?? o.ribbon ?? '#ffffff');
+      const bow = new THREE.Group();
+      for (const side of [-1, 1] as const) {
+        const wing = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.05, 4), bowMat);
+        wing.rotation.z = (side * Math.PI) / 2;
+        wing.position.set(side * 0.024, 0, 0);
+        wing.scale.set(1, 1, 0.45);
+        bow.add(wing);
+      }
+      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 6), bowMat);
+      bow.add(knot);
+      const bowY = m.shoulderY - h * 0.045;
+      bow.position.set(0, bowY, Math.max(0.07, this.surfaceZ(info, bowY)) + 0.016);
+      this.boneSpace(body, 'spine04').add(bow);
+    }
+
+    // свисток тренера
+    if (o.whistle) {
+      const cord = new THREE.Mesh(new THREE.TorusGeometry(m.eyeDist * 1.3, 0.004, 6, 20, Math.PI), toon('#e8e4d8'));
+      cord.rotation.set(Math.PI / 2 + 0.1, 0, 0);
+      cord.position.set(0, m.shoulderY + h * 0.01, 0);
+      this.boneSpace(body, 'neck01').add(cord);
+      const whistle = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.045, 10), flat('#d8d2c4'));
+      whistle.rotation.z = Math.PI / 2;
+      whistle.position.set(m.eyeDist * 0.35, m.shoulderY - h * 0.05, 0.075);
+      this.boneSpace(body, 'spine04').add(whistle);
+    }
+  }
+
+  /** Самая выпирающая вперёд точка торса на заданной высоте — чтобы наклейки
+   *  и карманы легли на ткань, а не утонули в ней. */
+  private surfaceZ(info: BodyIndex, y: number, region: BodyRegion = 'torso'): number {
+    let z = 0;
+    for (let i = 0; i < info.pos.length; i++) {
+      if (info.region[i] !== region) continue;
+      if (Math.abs(info.pos[i].y - y) > 0.022) continue;
+      z = Math.max(z, info.pos[i].z);
+    }
+    return z;
+  }
+
+  /** Текстура принта: круг с глазами и улыбкой. */
+  private printTexture(kind: 'smiley' | 'tummy', color: string): THREE.CanvasTexture {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d')!;
+    ctx.clearRect(0, 0, 128, 128);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(64, 64, 58, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(40,30,36,.85)';
+    if (kind === 'smiley') {
+      ctx.beginPath();
+      ctx.arc(44, 52, 8, 0, Math.PI * 2);
+      ctx.arc(84, 52, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(40,30,36,.85)';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.arc(64, 64, 32, 0.25 * Math.PI, 0.75 * Math.PI);
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.arc(46, 54, 9, 0, Math.PI * 2);
+      ctx.arc(82, 54, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(64, 84, 18, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
   private buildFace(body: HumanBody) {
     const m = this.metrics!;
     const info: BodyIndex = indexBody(body.mesh);
@@ -351,169 +529,180 @@ export class HumanCharacter {
     return tex;
   }
 
+  /** Эллипсоид черепа в координатах тела — по нему строятся волосы и очки. */
+  private headShape(): HeadShape {
+    const m = this.metrics!;
+    const ry = Math.max(0.06, (m.crownY - m.chinY) / 2);
+    return {
+      cx: 0,
+      cy: (m.crownY + m.chinY) / 2,
+      cz: (m.headFrontZ + m.headBackZ) / 2,
+      rx: Math.max(0.06, m.headHalfWidth),
+      ry,
+      rz: Math.max(0.06, (m.headFrontZ - m.headBackZ) / 2),
+      browY: m.eyeY + (m.eyeY - m.chinY) * 0.28,
+      chinY: m.chinY,
+      crownY: m.crownY,
+      eyeY: m.eyeY,
+    };
+  }
+
+  /**
+   * Группа в «теловых» координатах, прикреплённая к кости головы: отменяет
+   * rest-поворот кости, чтобы волосы и очки можно было ставить обычными
+   * координатами (x вправо, y вверх, z вперёд).
+   */
+  private boneSpace(body: HumanBody, boneName: string): THREE.Group {
+    const bone = body.bones.get(boneName);
+    const holder = new THREE.Group();
+    if (!bone) return holder;
+    body.root.updateMatrixWorld(true);
+    bone.add(holder);
+    const origin = body.root.worldToLocal(new THREE.Vector3());
+    holder.position.copy(bone.worldToLocal(origin));
+    const q = new THREE.Quaternion();
+    bone.getWorldQuaternion(q);
+    holder.quaternion.copy(q).invert();
+    const s = new THREE.Vector3();
+    bone.getWorldScale(s);
+    holder.scale.set(1 / (s.x || 1), 1 / (s.y || 1), 1 / (s.z || 1));
+    return holder;
+  }
+
+  private headSpace(body: HumanBody): THREE.Group {
+    return this.boneSpace(body, 'head');
+  }
+
   private buildHair(body: HumanBody) {
     const o = this.options;
-    const m = this.metrics!;
-    const h = m.height;
-    const style = o.hairStyle;
-    const long = style === 'long' || style === 'ponytail' || style === 'wavy';
-    const bob = style === 'bob';
-
-    const cap = buildGarment(body.mesh, {
-      name: 'hair',
-      material: toon(o.hair),
-      thickness: style === 'spiky' ? 0.03 : 0.016,
-      coverage: (i, info) => {
-        if (info.region[i] !== 'head') return 0;
-        const p = info.pos[i];
-        // не залезаем на лицо: передняя часть ниже бровей — это лоб и глаза
-        const browY = m.eyeY + (m.eyeY - m.chinY) * 0.28;
-        if (p.y < (bob ? m.chinY + h * 0.02 : browY)) return 0;
-        const side = Math.abs(p.x);
-        if (p.y < browY + 0.02 && p.z > 0.015 && side < 0.075) return 0;
-        return 1;
-      },
-    });
-    if (cap) body.root.add(cap);
-
-    // длинные пряди: полотно за затылком до лопаток, качается вместе с головой
-    if (long) {
-      const sheet = this.hairSheet(body, long);
-      body.root.add(sheet);
-    }
-    if (style === 'spiky') {
-      for (let k = 0; k < 7; k++) {
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.09, 5), toon(o.hair));
-        const a = (k / 7) * Math.PI * 2;
-        cone.position.set(Math.cos(a) * 0.055, m.eyeY + (m.eyeY - m.chinY) * 0.7, -0.03 + Math.sin(a) * 0.03);
-        cone.rotation.z = Math.cos(a) * 0.5;
-        cone.rotation.x = -0.2 + Math.sin(a) * 0.3;
-        this.attachToHead(body, cone);
-      }
-    }
-  }
-
-  /** Полотно волос за спиной: у понетала — узкое и длинное, у длинных — широкое. */
-  private hairSheet(body: HumanBody, long: boolean): THREE.Mesh {
-    const o = this.options;
-    const m = this.metrics!;
-    const h = m.height;
-    const top = m.eyeY + (m.eyeY - m.chinY) * 0.25;
-    const bottom = long ? Math.max(m.hipY + h * 0.02, m.shoulderY - h * 0.16) : m.chinY;
-    const wide = o.hairStyle === 'ponytail' ? 0.05 : 0.1;
-    const geo = new THREE.PlaneGeometry(wide * 2, top - bottom, 6, 10);
-    const pos = geo.getAttribute('position') as THREE.BufferAttribute;
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const y = pos.getY(i);
-      const k = (y + (top - bottom) / 2) / (top - bottom); // 0 низ, 1 верх
-      const curve = Math.cos((x / wide) * Math.PI * 0.5);
-      pos.setZ(i, -0.055 - curve * 0.045 + (1 - k) * 0.02);
-      pos.setY(i, y + (top + bottom) / 2);
-      pos.setX(i, x * (1 + (1 - k) * 0.28));
-    }
-    pos.needsUpdate = true;
-    geo.computeVertexNormals();
-    // полотно на 100 % принадлежит кости головы — волосы живут вместе с ней
-    const headIndex = body.mesh.skeleton.bones.findIndex((b) => b.name === 'head');
-    const idx = new Uint16Array(pos.count * 4);
-    const wgt = new Float32Array(pos.count * 4);
-    for (let i = 0; i < pos.count; i++) {
-      idx[i * 4] = Math.max(0, headIndex);
-      wgt[i * 4] = 1;
-    }
-    geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(idx, 4));
-    geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(wgt, 4));
-    // индекс у PlaneGeometry уже правильный — переписывать его нельзя,
-    // иначе треугольники собираются из случайных вершин
-    const mesh = new THREE.SkinnedMesh(geo, toon(o.hairHighlight ?? o.hair, { doubleSide: true }));
-    mesh.bind(body.mesh.skeleton, body.mesh.bindMatrix);
-    mesh.frustumCulled = false;
-    mesh.name = 'hair-sheet';
-    return mesh;
-  }
-
-  /** Прикрепить объект к кости головы, переведя мировые координаты в локальные. */
-  private attachToHead(body: HumanBody, obj: THREE.Object3D) {
-    const head = body.bones.get('head');
-    if (!head) return;
-    body.root.updateMatrixWorld(true);
-    const world = obj.position.clone();
-    head.worldToLocal(world);
-    head.add(obj);
-    obj.position.copy(world);
-    obj.scale.multiplyScalar(1 / (this.group.scale.x || 1));
+    const shape = this.headShape();
+    const group = buildHairMesh(
+      o.hairStyle,
+      { hair: o.hair, shade: o.hairShade ?? o.hair, highlight: o.hairHighlight ?? o.hair },
+      shape,
+    );
+    this.headSpace(body).add(group);
   }
 
   private buildAccessories(body: HumanBody) {
     const o = this.options;
     const m = this.metrics!;
     const h = m.height;
+    const head = this.headShape();
+    const space = this.headSpace(body);
+    const put = (obj: THREE.Object3D) => space.add(obj);
+    const rx = head.rx;
 
     if (o.cap) {
-      const capMat = toon(o.cap);
-      const crown = new THREE.Mesh(new THREE.SphereGeometry(0.098, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), capMat);
-      crown.position.set(0, m.eyeY + 0.075, -0.005);
-      const brim = new THREE.Mesh(new THREE.CircleGeometry(0.082, 20, 0, Math.PI), toon(o.capBrim ?? o.cap));
-      brim.rotation.x = -Math.PI / 2 + 0.18;
-      brim.position.set(0, m.eyeY + 0.045, 0.075);
-      this.attachToHead(body, crown);
-      this.attachToHead(body, brim);
+      // кепка: купол по черепу + козырёк вперёд
+      const crown = new THREE.Mesh(
+        new THREE.SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.52),
+        toon(o.cap),
+      );
+      crown.scale.set(rx * 1.06, head.ry * 1.02, head.rz * 1.06);
+      crown.position.set(0, head.cy + head.ry * 0.10, head.cz - head.rz * 0.04);
+      put(crown);
+      // козырёк — сплюснутый эллипсоид, а не плоскость: плоскость пересекалась
+      // с куполом и давала шахматку из z-fighting
+      const brim = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10), toon(o.capBrim ?? o.cap));
+      brim.scale.set(rx * 1.02, head.ry * 0.22, head.rz * 1.02);
+      brim.position.set(0, head.browY + head.ry * 0.12, head.cz + head.rz * 0.42);
+      brim.rotation.x = 0.16;
+      put(brim);
     }
 
     if (o.headband) {
       const band = new THREE.Mesh(
-        new THREE.TorusGeometry(0.088, 0.012, 8, 24, Math.PI * 1.15),
+        new THREE.TorusGeometry(rx * 1.02, rx * 0.09, 8, 26, Math.PI * 1.2),
         toon(o.headband),
       );
-      band.rotation.set(Math.PI / 2 + 0.35, 0, 0);
-      band.position.set(0, m.eyeY + 0.028, 0.008);
-      this.attachToHead(body, band);
+      band.rotation.set(Math.PI / 2 + 0.3, 0, 0);
+      band.position.set(0, head.browY - head.ry * 0.06, head.cz);
+      put(band);
+    }
+
+    if (o.glasses) {
+      const frame = toon('#3b3b45');
+      const glass = new THREE.MeshBasicMaterial({ color: '#cfe6ef', transparent: true, opacity: 0.35 });
+      for (const side of [-1, 1] as const) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(m.eyeDist * 0.52, m.eyeDist * 0.075, 8, 18), frame);
+        ring.position.set(side * m.eyeDist * 0.56, m.eyeY, m.headFrontZ - m.eyeDist * 0.32);
+        put(ring);
+        const lens = new THREE.Mesh(new THREE.CircleGeometry(m.eyeDist * 0.5, 16), glass);
+        lens.position.copy(ring.position).add(new THREE.Vector3(0, 0, 0.002));
+        put(lens);
+      }
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(m.eyeDist * 0.3, m.eyeDist * 0.06, m.eyeDist * 0.06), frame);
+      bridge.position.set(0, m.eyeY + m.eyeDist * 0.05, m.headFrontZ - m.eyeDist * 0.3);
+      put(bridge);
     }
 
     if (o.flower) {
       const flower = new THREE.Group();
       for (let i = 0; i < 5; i++) {
-        const petal = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), flat(o.flower));
+        const petal = new THREE.Mesh(new THREE.SphereGeometry(rx * 0.2, 8, 6), flat(o.flower));
         const a = (i / 5) * Math.PI * 2;
-        petal.position.set(Math.cos(a) * 0.02, Math.sin(a) * 0.02, 0);
-        petal.scale.set(1, 1, 0.4);
+        petal.position.set(Math.cos(a) * rx * 0.22, Math.sin(a) * rx * 0.22, 0);
+        petal.scale.set(1, 1, 0.42);
         flower.add(petal);
       }
-      flower.position.set(0.086, m.eyeY + 0.03, 0.005);
-      flower.rotation.y = 0.5;
-      this.attachToHead(body, flower);
+      flower.position.set(rx * 0.95, head.eyeY + head.ry * 0.28, head.cz + head.rz * 0.35);
+      flower.rotation.y = 0.6;
+      put(flower);
     }
 
-    if (o.headphones) {
-      const bandMat = toon('#2b2f3a');
-      const arc = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.011, 8, 22, Math.PI), bandMat);
-      arc.rotation.set(0, 0, 0);
-      arc.position.set(0, m.eyeY + 0.02, -0.01);
-      this.attachToHead(body, arc);
-      for (const side of [-1, 1]) {
-        const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.03, 14), bandMat);
+    if (o.headphones === 'head' || o.headphones === 'neck') {
+      const dark = toon('#2b2f3a');
+      const onHead = o.headphones === 'head';
+      const group = new THREE.Group();
+      // дужка — полукруг в лобовой плоскости: от левого уха через темя к правому
+      const arc = new THREE.Mesh(new THREE.TorusGeometry(rx * 1.12, rx * 0.085, 8, 26, Math.PI), dark);
+      group.add(arc);
+      for (const side of [-1, 1] as const) {
+        const cup = new THREE.Mesh(new THREE.CylinderGeometry(rx * 0.40, rx * 0.40, rx * 0.26, 14), dark);
         cup.rotation.z = Math.PI / 2;
-        cup.position.set(side * 0.1, m.eyeY - 0.005, 0);
-        this.attachToHead(body, cup);
+        cup.position.set(side * rx * 1.12, 0, 0);
+        group.add(cup);
       }
+      if (onHead) {
+        // на голове: дужка от уха до уха, чашки на ушах
+        group.position.set(0, head.eyeY + head.ry * 0.12, head.cz - head.rz * 0.06);
+      } else {
+        // на шее: кольцо лежит горизонтально на плечах
+        group.rotation.x = Math.PI / 2;
+        group.scale.setScalar(0.78);
+        group.position.set(0, m.shoulderY + h * 0.005, head.cz - head.rz * 0.4);
+      }
+      put(group);
     }
 
     if (o.accessory === 'camera') {
+      // камера на груди, чуть вбок: висит на шее, не закрывает принт
       const cam = new THREE.Group();
-      const bodyBox = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.05), flat('#2b2b33'));
-      const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.03, 0.035, 16), flat('#15151b'));
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.05, 0.035), flat('#2b2b33'));
+      const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.022, 0.026, 14), flat('#15151b'));
       lens.rotation.x = Math.PI / 2;
-      lens.position.z = 0.04;
-      cam.add(bodyBox, lens);
-      cam.position.set(0, m.shoulderY - h * 0.1, 0.12);
-      this.attachToHead(body, cam);
+      lens.position.z = 0.028;
+      cam.add(box, lens);
+      const strap = new THREE.Mesh(new THREE.TorusGeometry(m.eyeDist * 1.15, 0.004, 5, 18, Math.PI), flat('#3a3038'));
+      strap.position.set(0, 0.03, -0.012);
+      cam.add(strap);
+      cam.scale.setScalar(0.85);
+      cam.position.set(m.eyeDist * 1.5, m.shoulderY - h * 0.15, 0.1);
+      put(cam);
     }
 
     if (o.bag) {
-      const bag = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.06), toon(o.bag));
-      bag.position.set(m.eyeDist * 1.6, m.shoulderY - h * 0.14, 0.02);
-      this.attachToHead(body, bag);
+      const bag = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.15, 0.06), toon(o.bag));
+      bag.position.set(-m.eyeDist * 1.9, m.shoulderY - h * 0.18, 0.02);
+      bag.rotation.z = 0.08;
+      put(bag);
+    }
+
+    if (o.accessory === 'ball') {
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), toon('#e08a3c'));
+      ball.position.set(m.eyeDist * 2.4, m.hipY - h * 0.14, 0.08);
+      put(ball);
     }
   }
 

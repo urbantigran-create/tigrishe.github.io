@@ -32,6 +32,8 @@ export interface CharacterOptions {
   build?: number;
   hairHighlight?: string;
   glasses?: boolean;
+  /** свисток на шнурке — у тренера */
+  whistle?: boolean;
 
   // ── new look controls
   eye?: string;

@@ -103,6 +103,7 @@ export const CHAR_LOOKS: Record<string, CharacterOptions> = {
     hairStyle: 'short', top: '#2f6b70', bottom: '#2f6b70', shoes: '#f2f2ee', sole: '#d8d8d0',
     accent: '#f2e2a8', outfit: 'tee', sleeve: 'long', pants: true, bareLegs: false,
     eye: '#5b5b66', eyeDark: '#2a2a33', lash: '#222', height: 1.82, build: 1.06, proportions: 1.02,
+    whistle: true,
   },
   // background students — same pipeline, different palettes
   studentA: {

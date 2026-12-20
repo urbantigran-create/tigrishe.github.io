@@ -76,7 +76,8 @@ for (const id of Object.keys(CHAR_LOOKS)) {
   const top = byName('top');
   const bottom = byName('bottom');
   const shoes = byName('shoes');
-  const hair = byName('hair') ?? byName('hair-sheet');
+  // волосы теперь объёмная группа на кости головы, а не один скиннированный лист
+  const hair = char.group.getObjectByName('hair') ?? byName('hair-sheet');
   const face = byName('face');
 
   if (!body) problems.push('нет тела');
