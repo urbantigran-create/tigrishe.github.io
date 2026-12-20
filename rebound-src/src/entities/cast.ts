@@ -22,7 +22,7 @@ export const CHAR_LOOKS: Record<string, CharacterOptions> = {
   },
   // Chips Jackson — brown locs, freckles, headphones round the neck, olive jacket.
   chips: {
-    skin: '#8a5b41', hair: '#4a332a', hairShade: '#33221b', hairHighlight: '#6b4a38',
+    skin: '#9a6849', hair: '#4a332a', hairShade: '#33221b', hairHighlight: '#6b4a38',
     hairStyle: 'long', top: '#f4f0e6', bottom: '#22232a', shoes: '#f1eee4', sole: '#d6d0c2',
     freckles: true,
     accent: '#8c9a5c', outfit: 'jacket', sleeve: 'long', pants: true, boots: false,
@@ -57,7 +57,7 @@ export const CHAR_LOOKS: Record<string, CharacterOptions> = {
   },
   // Dawn Miller — afro, round glasses, yellow knit over a white shirt, jeans.
   dawn: {
-    skin: '#7b4b34', hair: '#2a2129', hairShade: '#3d3038', hairHighlight: '#4d3d47',
+    skin: '#8b5a40', hair: '#2a2129', hairShade: '#3d3038', hairHighlight: '#4d3d47',
     hairStyle: 'wavy', top: '#fbf7ee', bottom: '#4d5f7a', shoes: '#f2f2f0', sole: '#dcdcd6',
     accent: '#f0cf5e', outfit: 'cardigan', sleeve: 'long', pants: true, bareLegs: false,
     glasses: true, collar: '#fbf7ee', lash: '#1d1620', mouth: '#8d4459', blush: '#d97a72',
@@ -67,7 +67,7 @@ export const CHAR_LOOKS: Record<string, CharacterOptions> = {
   // ── family & townsfolk ────────────────────────────────────────────────
   // Bon Jackson — Chips' little sister: candy in hand, two puffs, big grin.
   bon: {
-    skin: '#8a5b41', hair: '#3b2820', hairShade: '#2a1c16', hairHighlight: '#5b4030',
+    skin: '#9a6849', hair: '#3b2820', hairShade: '#2a1c16', hairHighlight: '#5b4030',
     hairStyle: 'bob', top: '#f0a6c4', bottom: '#4a5b8a', shoes: '#f4f4f2', sole: '#dfe3ea',
     accent: '#f0a6c4', outfit: 'tee', sleeve: 'short', shorts: true, bareLegs: true,
     socks: '#fdfbf6', freckles: true, eye: '#c8a13c', eyeDark: '#6d4d18', lash: '#2b2018',
@@ -75,7 +75,7 @@ export const CHAR_LOOKS: Record<string, CharacterOptions> = {
   },
   // Kali Jackson — the older sister: tall, long locs, varsity hoodie.
   kali: {
-    skin: '#7d5039', hair: '#33231c', hairShade: '#241812', hairHighlight: '#4e3628',
+    skin: '#8d5f45', hair: '#33231c', hairShade: '#241812', hairHighlight: '#4e3628',
     hairStyle: 'long', top: '#2f3b52', bottom: '#2a2f3a', shoes: '#f2f2ee', sole: '#d8d8d0',
     accent: '#3c4a66', outfit: 'hoodie', sleeve: 'long', pants: true, bareLegs: false,
     eye: '#c8a13c', eyeDark: '#6d4d18', lash: '#241a14', freckles: true,
@@ -83,7 +83,7 @@ export const CHAR_LOOKS: Record<string, CharacterOptions> = {
   },
   // Ms. Jackson — Chips' mum: bun, cardigan, warm and tired.
   msjackson: {
-    skin: '#7a4d36', hair: '#2e211b', hairShade: '#221812', hairHighlight: '#4a3327',
+    skin: '#8a5b41', hair: '#2e211b', hairShade: '#221812', hairHighlight: '#4a3327',
     hairStyle: 'ponytail', top: '#efe6d6', bottom: '#3f4a5c', shoes: '#6b5340', sole: '#e6ddcf',
     accent: '#c58a4a', outfit: 'cardigan', sleeve: 'long', pants: true, bareLegs: false,
     eye: '#8c6236', eyeDark: '#4b2e17', lash: '#241811', mouth: '#8d4459',
@@ -95,7 +95,7 @@ export const CHAR_LOOKS: Record<string, CharacterOptions> = {
     hairStyle: 'bob', top: '#e8e2d6', bottom: '#4a4a54', shoes: '#4a4038', sole: '#ded6c8',
     accent: '#9fb4a0', outfit: 'cardigan', sleeve: 'long', pants: true, bareLegs: false,
     eye: '#6a8fa8', eyeDark: '#33505f', lash: '#4a4038', collar: '#fbf7ee',
-    height: 1.7, build: 1.0, proportions: 1.03,
+    apron: '#5f6f66', height: 1.7, build: 1.0, proportions: 1.03,
   },
   // Coach Ito — PE teacher, whistle round the neck, tracksuit.
   coach: {

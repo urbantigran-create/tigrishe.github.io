@@ -34,6 +34,8 @@ export interface CharacterOptions {
   glasses?: boolean;
   /** свисток на шнурке — у тренера */
   whistle?: boolean;
+  /** цвет фартука — у Maki */
+  apron?: string;
 
   // ── new look controls
   eye?: string;

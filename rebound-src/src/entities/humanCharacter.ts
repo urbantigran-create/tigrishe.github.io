@@ -190,7 +190,7 @@ export class HumanCharacter {
           const y = info.pos[i].y;
           // у бёдер доминирует кость таза, то есть «нога»: без этого послабления
           // подол срезается ступенькой по бокам
-          const region = region0 === 'leg' && y > m.waistY - h * 0.03 ? 'torso' : region0;
+          const region = region0 === 'leg' && y > torsoLo - h * 0.02 ? 'torso' : region0;
           const neckCut = ramp(m.shoulderY + h * 0.062 - y, 0, h * 0.016);
           if (region === 'torso') {
             const hem = ramp(y, torsoLo, torsoLo + h * 0.03);
@@ -329,7 +329,7 @@ export class HumanCharacter {
             if (bottom <= 0) return 0;
             // разрез по центру: плавный, иначе кромка идёт зигзагом по треугольникам
             if (p.z > 0.01) {
-              const gap = ramp(Math.abs(p.x), 0.026, 0.042);
+              const gap = ramp(Math.abs(p.x), 0.022, 0.034);
               return gap * bottom;
             }
             return bottom;
@@ -409,6 +409,30 @@ export class HumanCharacter {
       const bowY = m.shoulderY - h * 0.045;
       bow.position.set(0, bowY, Math.max(0.07, this.surfaceZ(info, bowY)) + 0.016);
       this.boneSpace(body, 'spine04').add(bow);
+    }
+
+    // фартук (maki): не коробка, а снова «слепок» тела спереди — тогда он
+    // повторяет изгиб груди и живота, а не висит картонкой
+    if (o.apron) {
+      const mat = toon(o.apron, { doubleSide: true });
+      const top = m.shoulderY - h * 0.135;
+      const bottom = m.hipY - h * 0.03;
+      add(
+        buildGarment(src, {
+          name: 'apron',
+          material: mat,
+          thickness: 0.023,
+          coverage: (i, inf) => {
+            if (inf.region[i] !== 'torso') return 0;
+            const p = inf.pos[i];
+            const vertical = Math.min(ramp(p.y, bottom, bottom + h * 0.02), ramp(top - p.y, 0, h * 0.02));
+            if (vertical <= 0) return 0;
+            if (p.z < -0.02) return 0; // только передняя половина
+            const lateral = ramp(h * 0.085 - Math.abs(p.x), 0, h * 0.025);
+            return vertical * lateral;
+          },
+        }),
+      );
     }
 
     // свисток тренера
