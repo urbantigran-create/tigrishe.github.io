@@ -21,6 +21,29 @@
 
 Исходники игры: [`rebound-src/`](./rebound-src/). Сборка: `cd rebound-src && npm install && npm run build` (результат попадает в `/rebound/`).
 
+### Проверки (без браузера, без GPU)
+
+```bash
+cd rebound-src
+npm run verify          # типы, смоук мира, три главы кликами, город, камера,
+                        # персонажи, тела MakeHuman, словари, содержание, сохранения, бюджет
+npm run verify -- --fast  # то же без play-probe и пересборки
+```
+
+Отдельно и по делу:
+
+| Команда | Что показывает |
+| --- | --- |
+| `npm run budget` | сколько треугольников, draw-call'ов, источников света и мегабайт текстур попадает в кадр |
+| `npx tsx scripts/cast-audit.ts` | треугольники/кости/draw по каждому из 14 персонажей и наличие деталей канона |
+| `npm run content` | диалоги: переходы, недостижимые сцены, языки, покрытие озвучки, длина строк |
+| `npm run save:probe` | сохранения: старый формат, мусор, переполнение хранилища |
+| `npx tsx scripts/render-character.ts --ids noah,kai --views 180,40,0 --out /tmp/cast.png` | линейка персонажей в PNG (софтверный растеризатор настоящих мешей) |
+
+Всё это же прогоняется в CI (`.github/workflows/verify.yml`) на каждый PR. Подробности и числа —
+в [`rebound-src/docs/PROJECT-AUDIT.md`](./rebound-src/docs/PROJECT-AUDIT.md), канон персонажей —
+в [`rebound-src/docs/CANON.md`](./rebound-src/docs/CANON.md).
+
 > Фан-проект по вебтуну «Rebound of the Heart» (octo_pie_ & pokuyaki). Неофициально, некоммерчески, с любовью к оригиналу. Права на вселенную и персонажей принадлежат авторам вебтуна.
 
 ## Канон комикса (ep. 1–82) и направление игры
