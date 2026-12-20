@@ -34,9 +34,23 @@ interface Npc {
   facePlayer: boolean;
   /** накопленное время для дальнего LOD-обновления позы */
   lodT?: number;
+  /** меши, которым можно выключать тени на расстоянии */
+  shadowMeshes?: THREE.Mesh[];
+  /** текущее состояние теней — чтобы не дёргать флаг каждый кадр */
+  shadowOn?: boolean;
 }
 
 type Mode = 'boot' | 'menu' | 'play' | 'ending';
+
+/** Все меши группы, которые умеют бросать тень (кешируется при создании NPC). */
+function collectShadowCasters(root: THREE.Object3D): THREE.Mesh[] {
+  const out: THREE.Mesh[] = [];
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if ((m as unknown as { isMesh?: boolean }).isMesh && m.castShadow) out.push(m);
+  });
+  return out;
+}
 
 export class Game {
   renderer: THREE.WebGLRenderer;
@@ -312,6 +326,7 @@ export class Game {
         id: d.id, char, ambient: d.ambient,
         home: new THREE.Vector3(...d.pos), defaultHome: new THREE.Vector3(...d.pos),
         visible: true, facePlayer: true,
+        shadowMeshes: collectShadowCasters(char.group),
       });
     }
   }
@@ -1365,6 +1380,13 @@ export class Game {
         continue;
       }
       npc.char.group.visible = true;
+      // тень дороже самого персонажа: 14 скиннированных тел в shadow map — это
+      // второй проход по всем костям. Дальше 14 м она не читается, поэтому гасим.
+      const wantShadow = dist < 14;
+      if (npc.shadowOn !== wantShadow) {
+        npc.shadowOn = wantShadow;
+        for (const m of npc.shadowMeshes ?? []) m.castShadow = wantShadow;
+      }
       const near = dist < 18;
       if (!near) {
         // копим время и обновляем позу пачкой — реже, но без рывков в позе
