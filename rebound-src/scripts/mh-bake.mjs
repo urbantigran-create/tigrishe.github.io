@@ -18,12 +18,14 @@
 import { readdir, mkdir, stat, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import os from 'node:os';
 import path from 'node:path';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const SRC = path.join(ROOT, 'preview', 'mh', 'glb');
 const DST = path.join(ROOT, 'public', 'models', 'mh');
 const CLI = path.join(ROOT, 'node_modules', '.bin', 'gltf-transform');
+const run = (args) => execFileSync(CLI, args, { stdio: 'pipe' });
 
 if (!existsSync(SRC)) {
   console.error('нет preview/mh/glb — сначала: python3 scripts/blender/mh.py --all --rig --out preview/mh/glb');
@@ -45,24 +47,12 @@ let after = 0;
 for (const file of todo) {
   const from = path.join(SRC, file);
   const to = path.join(DST, file);
-  execFileSync(
-    CLI,
-    [
-      'optimize', from, to,
-      // quantize keeps the skin and UVs intact and needs no decoder in the browser
-      '--compress', 'quantize',
-      // defaults that would hurt a skinned body: prune kills TEXCOORD_0, simplify
-      // eats ~15 % of the quads, flatten/join break the armature hierarchy
-      '--prune-attributes', 'false',
-      '--simplify', 'false',
-      '--flatten', 'false',
-      '--join', 'false',
-      '--palette', 'false',
-      '--instance', 'false',
-      '--texture-compress', 'false',
-    ],
-    { stdio: 'pipe' },
-  );
+  // optimize не умеет --pattern, поэтому три шага руками:
+  // dedup → weld → quantize (нормали и UV сжимаем, позиции оставляем во float)
+  const tmp = path.join(os.tmpdir(), `mh-bake-${file}`);
+  run(['dedup', from, tmp]);
+  run(['weld', tmp, to]);
+  run(['quantize', to, to, '--pattern', '{NORMAL,TEXCOORD_0}']);
   const a = (await stat(from)).size;
   const b = (await stat(to)).size;
   before += a;

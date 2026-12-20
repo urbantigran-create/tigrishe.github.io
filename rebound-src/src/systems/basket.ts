@@ -3,7 +3,7 @@ import * as T from '../world/textures';
 import type { UI } from './ui';
 import type { AudioEngine } from '../core/audio';
 import type { Input } from '../core/input';
-import type { Character } from '../entities/character';
+import type { Actor } from '../entities/actor';
 import type { Player } from '../entities/player';
 import { t } from '../core/i18n';
 
@@ -13,7 +13,7 @@ export interface BasketHooks {
   toast: (text: string) => void;
   setLocked: (locked: boolean) => void;
   onFinish: (res: BasketResult) => void;
-  getVan?: () => Character | null;
+  getVan?: () => Actor | null;
 }
 
 export interface BasketResult {

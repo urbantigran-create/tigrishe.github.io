@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { World } from './world/world';
 import { Character } from './entities/character';
+import { HumanCharacter } from './entities/humanCharacter';
+import type { Actor } from './entities/actor';
 import { CHAR_LOOKS } from './entities/cast';
 import { setOutlineViewport } from './entities/anime';
 import { Player } from './entities/player';
@@ -24,7 +26,7 @@ import { BUILD } from './core/build';
 
 interface Npc {
   id: string;
-  char: Character;
+  char: Actor;
   ambient: string;
   home: THREE.Vector3;
   defaultHome?: THREE.Vector3;
@@ -44,7 +46,7 @@ export class Game {
   ui: UI;
   save: SaveData;
   player: Player;
-  playerChar: Character;
+  playerChar: Actor;
   npcs = new Map<string, Npc>();
   dialogue: DialogueSystem;
   photo: PhotoSystem;
@@ -272,9 +274,10 @@ export class Game {
   }
 
   // ═══ characters ══════════════════════════════════════
-  private makeCharacter(id: string): Character {
+  private makeCharacter(id: string): Actor {
     const opts = CHAR_LOOKS[id] ?? CHAR_LOOKS.kai;
-    const c = new Character(opts);
+    // живое тело MakeHuman; если GLB не приедет — внутри сам переключится на Character
+    const c: Actor = new HumanCharacter(id, opts);
     const shadowMat = c.shadow.material as THREE.MeshBasicMaterial;
     shadowMat.map = T.shadowBlob();
     shadowMat.needsUpdate = true;

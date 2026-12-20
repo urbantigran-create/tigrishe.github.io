@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { Character } from './character';
+import type { Actor } from './actor';
 import type { Collider } from '../world/world';
 import type { Area } from '../story/chapters';
 import type { Input } from '../core/input';
 
 export class Player {
-  readonly character: Character;
+  readonly character: Actor;
   readonly pos = new THREE.Vector3(0, 0, 24);
   yaw = Math.PI;
   groundY = 0;
@@ -21,7 +21,7 @@ export class Player {
   area: Area = 'yard';
   onFootstep: ((soft: boolean) => void) | null = null;
 
-  constructor(character: Character) {
+  constructor(character: Actor) {
     this.character = character;
     character.group.position.copy(this.pos);
   }

@@ -71,6 +71,8 @@ export class HumanBody {
   readonly id: string;
 
   private drivers = new Map<string, Driver>();
+  /** угол rest-позы руки от вертикали, радианы */
+  private armOffset = 0.78;
   private q = new THREE.Quaternion();
   private tmpQ = new THREE.Quaternion();
   private phase = Math.random() * Math.PI * 2;
@@ -100,6 +102,7 @@ export class HumanBody {
 
     this.indexDrivers();
     this.root.updateMatrixWorld(true);
+    this.measureArms();
     this.pose(0, false, 0);
   }
 
@@ -176,8 +179,8 @@ export class HumanBody {
 
     this.resetPose();
 
-    // руки вниз из A-позы (левая и правая зеркальны по Z)
-    const down = 0.78 + walk * 0.03;
+    // руки вниз: только недостающий до вертикали угол rest-позы
+    const down = Math.max(0, this.armOffset - 0.12) + walk * 0.03;
     this.spin('upperarm01L', WORLD_Z, -down);
     this.spin('upperarm01R', WORLD_Z, down);
     const elbow = 0.1 - walk * 0.35;
@@ -218,6 +221,52 @@ export class HumanBody {
     // вертикальное покачивание корпуса на шаге
     this.root.position.y = moving ? Math.abs(s) * (0.008 + run * 0.03) : Math.sin(t * 0.9) * 0.004;
     this.root.rotation.z = c * 0.01 * walk;
+  }
+
+  /**
+   * У разных базовых мешей MakeHuman руки в rest-позе висят по-разному: где-то
+   * это A-поза (руки в стороны), где-то уже опущены вниз. Меряем угол между
+   * плечом-локтем и вертикалью, чтобы `pose()` дожимал руки вниз ровно на
+   * недостающий угол — иначе у части персонажей кисти уезжали к животу.
+   */
+  measureArms() {
+    const a = new THREE.Vector3();
+    const b = new THREE.Vector3();
+    const up = this.bones.get('upperarm01L');
+    const lo = this.bones.get('lowerarm01L');
+    if (!up || !lo) return;
+    this.root.updateMatrixWorld(true);
+    up.getWorldPosition(a);
+    lo.getWorldPosition(b);
+    const dir = b.sub(a).normalize();
+    const angle = Math.acos(Math.min(1, Math.max(-1, -dir.y)));
+    this.armOffset = angle;
+  }
+
+  /** Отдельная поза руки поверх шага — бросок в баскетболе, приветствие. */
+  setArmPose(side: 'L' | 'R', pitch: number, abduct: number) {
+    const suffix = side;
+    const sign = side === 'L' ? -1 : 1;
+    this.spin2(`upperarm01${suffix}`, WORLD_X, pitch, WORLD_Z, sign * abduct);
+  }
+
+  /** Поворот головы вокруг вертикали — взгляд на игрока, не разворачивая тело. */
+  setHeadYaw(yaw: number) {
+    this.spin('neck02', WORLD_Y, yaw * 0.45);
+    this.spin('head', WORLD_Y, yaw * 0.55);
+  }
+
+  /**
+   * Мировая позиция кости, приведённая к локальным координатам корня.
+   * Именно `position` кости брать нельзя: она относительна родителю, а не телу.
+   */
+  boneLocal(name: string): THREE.Vector3 | null {
+    const bone = this.bones.get(name);
+    if (!bone) return null;
+    this.root.updateMatrixWorld(true);
+    const v = new THREE.Vector3();
+    bone.getWorldPosition(v);
+    return this.root.worldToLocal(v);
   }
 
   /** Мировая позиция головы — к ней крепятся волосы, лицо, очки. */

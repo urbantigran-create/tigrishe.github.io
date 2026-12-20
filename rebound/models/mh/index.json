@@ -1,0 +1,34 @@
+{
+  "bodies": [
+    "bon.glb",
+    "chips.glb",
+    "coach.glb",
+    "dawn.glb",
+    "kai.glb",
+    "kali.glb",
+    "maki.glb",
+    "mimi.glb",
+    "msjackson.glb",
+    "noah.glb",
+    "studentA.glb",
+    "studentB.glb",
+    "studentC.glb",
+    "van.glb"
+  ],
+  "kb": {
+    "bon": 825,
+    "chips": 825,
+    "coach": 825,
+    "dawn": 825,
+    "kai": 826,
+    "kali": 825,
+    "maki": 825,
+    "mimi": 825,
+    "msjackson": 825,
+    "noah": 825,
+    "studentA": 825,
+    "studentB": 825,
+    "studentC": 825,
+    "van": 825
+  }
+}
