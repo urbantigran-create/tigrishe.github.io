@@ -26,6 +26,13 @@ export class Input {
   private zoomDelta = 0;
   /** True while a mouse/touch drag is turning the camera (used to hide the cursor). */
   dragging = false;
+  /** Геймпад включён, пока в системе есть хоть один подключённый. */
+  gamepadConnected = false;
+  private padPrev = new Set<number>();
+  /** бег/бросок «от геймпада» — отдельно от UI и клавиатуры, чтобы не гасить чужое */
+  private padRunHeld = false;
+  private padShoot = false;
+  private padVec = new THREE.Vector2();
 
   constructor(private readonly canvas: HTMLElement) {
     this.isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
@@ -34,6 +41,75 @@ export class Input {
   }
 
   get touchMode() { return this.isTouch || this.stickPointer !== null; }
+
+  /**
+   * Геймпад (стандартная раскладка W3C): левый стик — ходьба, правый — камера,
+   * A — действие, B/Start — меню и пропуск, X — бросок, Y — фото, LB — бег.
+   * Опрос идёт раз в кадр: события геймпадов в браузерах ненадёжны, а опрос
+   * массива — дешёвый (две пары осей и десять кнопок).
+   */
+  private pollGamepad() {
+    if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return;
+    let pad: Gamepad | null = null;
+    for (const p of navigator.getGamepads()) {
+      if (p && p.connected) { pad = p; break; }
+    }
+    this.gamepadConnected = !!pad;
+    if (!pad) {
+      if (this.padPrev.size) this.padPrev.clear();
+      this.padRunHeld = false;
+      if (this.padShoot) { this.padShoot = false; this.shootHeld = false; }
+      this.padVec.set(0, 0);
+      return;
+    }
+    const dz = 0.18;
+    const axis = (i: number) => {
+      const v = pad.axes[i] ?? 0;
+      return Math.abs(v) < dz ? 0 : (v - Math.sign(v) * dz) / (1 - dz);
+    };
+    const lx = axis(0);
+    const ly = axis(1);
+    const rx = axis(2);
+    const ry = axis(3);
+    this.padVec.set(lx, ly);
+    if (Math.hypot(lx, ly) > 0.85) this.padRunHeld = true;
+    if (rx || ry) {
+      const k = 0.052 * this.sensitivity;
+      this.look.x -= rx * k;
+      this.look.y += (this.invertY ? ry : -ry) * k;
+    }
+    const held = (i: number) => !!pad.buttons[i]?.pressed || (pad.buttons[i]?.value ?? 0) > 0.5;
+    const edge = (i: number) => {
+      const now = held(i);
+      const was = this.padPrev.has(i);
+      if (now && !was) this.padPrev.add(i);
+      if (!now) this.padPrev.delete(i);
+      return now && !was;
+    };
+    if (edge(0)) this.pressed.add('interact');
+    if (edge(1)) this.pressed.add('skip');
+    if (edge(2)) {
+      this.padShoot = true;
+      this.pressed.add('shoot');
+      this.shootHeld = true;
+    }
+    if (!held(2) && this.padShoot) {
+      this.padShoot = false;
+      this.shootHeld = false;
+    }
+    if (edge(3)) this.pressed.add('photo');
+    if (edge(8)) this.pressed.add('map');
+    if (edge(9)) this.pressed.add('menu');
+    if (edge(12)) this.keys.add('ArrowUp');
+    if (edge(13)) this.keys.add('ArrowDown');
+    if (edge(14)) this.keys.add('ArrowLeft');
+    if (edge(15)) this.keys.add('ArrowRight');
+    for (const [btn, key] of [[12, 'ArrowUp'], [13, 'ArrowDown'], [14, 'ArrowLeft'], [15, 'ArrowRight']] as const) {
+      if (!held(btn)) this.keys.delete(key);
+    }
+    // бег держат LB/RB/стик-L3; отпустили всё — отпускаем и бег
+    this.padRunHeld = held(4) || held(7) || held(10) || Math.hypot(lx, ly) > 0.85;
+  }
 
   private bindKeyboard() {
     window.addEventListener('keydown', (e) => {
@@ -165,6 +241,7 @@ export class Input {
 
   /** Call once per frame, after gameplay code has read the state. */
   update() {
+    this.pollGamepad();
     let x = 0;
     let y = 0;
     if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) y -= 1;
@@ -176,12 +253,21 @@ export class Input {
     const stick = this.stickVec;
     if (stick.lengthSq() > 0.01) {
       this.move.set(stick.x, stick.y);
+    } else if (this.padVec.lengthSq() > 0.01) {
+      // геймпад: оси уже с мёртвой зоной, значения те же, что у клавиатуры
+      this.move.copy(this.padVec);
     } else {
       this.move.copy(keyboard);
     }
-    if (this.stickVec.lengthSq() > 0.35) this.run = this.stickVec.length() > 0.82;
-    if (this.keys.size === 0 && !this.runHeld) this.run = this.stickVec.length() > 0.85;
-    if (this.runHeld) this.run = true;
+    // бег — производное состояние: его держит Shift, UI-кнопка, LB/RB или
+    // сильно отклонённый стик. Раньше флаг «залипал», если при отпускании
+    // была зажата любая другая клавиша.
+    this.run =
+      this.runHeld ||
+      this.padRunHeld ||
+      this.keys.has('ShiftLeft') ||
+      this.keys.has('ShiftRight') ||
+      this.stickVec.length() > 0.85;
   }
 
   consumeLook(out: THREE.Vector2) {
@@ -211,5 +297,8 @@ export class Input {
     this.releaseStick();
     this.shootHeld = false;
     this.runHeld = false;
+    this.padPrev.clear();
+    this.padRunHeld = false;
+    this.padShoot = false;
   }
 }

@@ -55,6 +55,18 @@ export class AudioEngine {
 
   get ready() { return this.ctx !== null; }
 
+  /** Пауза звука, когда игрок ушёл в другую вкладку. */
+  suspend() {
+    try { void this.ctx?.suspend(); } catch { /* браузер мог уже всё закрыть */ }
+  }
+
+  /** Возврат: контекст возобновляем только по жесту игрока — иначе браузер молчит. */
+  resume() {
+    try {
+      if (this.ctx?.state === 'suspended') void this.ctx.resume();
+    } catch { /* игнорируем: возобновит первый клик */ }
+  }
+
   async init() {
     if (this.ctx) {
       if (this.ctx.state === 'suspended') await this.ctx.resume();

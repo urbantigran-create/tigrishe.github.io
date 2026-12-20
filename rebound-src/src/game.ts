@@ -272,6 +272,7 @@ export class Game {
     }
     this.clock.start();
     this.mountStats();
+    this.bindVisibility();
     this.loop();
   }
 
@@ -1250,6 +1251,8 @@ export class Game {
    * честные цифры с реального устройства.
    */
   private statsEl: HTMLElement | null = null;
+  /** подсказку про геймпад показываем один раз за сессию */
+  private padHintShown = false;
   private statsAcc = { t: 0, frames: 0 };
 
   private updateStats(dt: number) {
@@ -1259,6 +1262,7 @@ export class Game {
     acc.frames++;
     if (acc.t < 0.5) return;
     const fps = acc.frames / acc.t;
+    this.adaptQuality(fps);
     acc.t = 0;
     acc.frames = 0;
     const info = (this.renderer as unknown as { info?: { render?: { calls: number; triangles: number }; memory?: { textures: number; geometries: number } } }).info;
@@ -1272,6 +1276,30 @@ export class Game {
       `${fps.toFixed(0)} fps · ${calls} draw · ${(tris / 1000).toFixed(0)}k тр · ` +
       `свет ${lights.pool}/${lights.anchors} · NPC ${visibleNpc}/${this.npcs.size} · ` +
       `tex ${tex} · geo ${geo} · ${(dt * 1000).toFixed(1)} мс/шаг`;
+  }
+
+  /**
+   * Адаптивное разрешение.
+   *
+   * На слабом телефоне кадр упирается в пиксели, а не в геометрию: 3× DPR на
+   * экране 400 ppi — это в девять раз больше фрагментов, чем при 1×. Если FPS
+   * держится ниже 38 три замера подряд, шагами снимаем плотность до 0.75 и
+   * обратно уже не поднимаем: «пила» разрешения раздражает сильнее, чем
+   * стабильные 40 кадров в чуть более мягкой картинке.
+   */
+  private dprSteps = 0;
+  private lowFpsStreak = 0;
+  private adaptQuality(fps: number) {
+    const quality = this.save.settings.quality;
+    const base = Math.min(window.devicePixelRatio || 1, quality === 'low' ? 1 : quality === 'ultra' ? 2 : 1.6);
+    if (fps < 38) this.lowFpsStreak++;
+    else this.lowFpsStreak = 0;
+    if (this.lowFpsStreak < 3 || this.dprSteps >= 2) return;
+    this.lowFpsStreak = 0;
+    this.dprSteps++;
+    const ratio = Math.max(0.75, base - this.dprSteps * 0.35);
+    this.renderer.setPixelRatio(ratio);
+    if (this.statsEl) this.statsEl.dataset.dpr = String(ratio);
   }
 
   private mountStats() {
@@ -1291,6 +1319,24 @@ export class Game {
     this.statsEl = el;
   }
 
+  /**
+   * Уход со вкладки: снимаем все удержания, чтобы персонаж не «уезжал» в
+   * стену, пока игрок в другом окне. При возврате выбрасываем накопленный
+   * скачок времени — иначе первый кадр после паузы прыгает на секунды.
+   */
+  private bindVisibility() {
+    if (typeof document === 'undefined') return;
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        this.input.releaseAll();
+        this.audio.suspend?.();
+      } else {
+        this.clock.getDelta();
+        this.audio.resume?.();
+      }
+    });
+  }
+
   // ═══ loop ═════════════════════════════════════════════
   private loop = () => {
     requestAnimationFrame(this.loop);
@@ -1308,6 +1354,10 @@ export class Game {
 
   private tick(dt: number) {
     this.input.update();
+    if (this.input.gamepadConnected && !this.padHintShown && this.mode === 'play') {
+      this.padHintShown = true;
+      this.ui.toast(t('ui.tips_pad'), 5200);
+    }
     this.ui.update(dt);
     const look = this.input.consumeLook(this.lookVec);
 

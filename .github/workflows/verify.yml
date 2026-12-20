@@ -43,6 +43,9 @@ jobs:
       - name: Камера
         run: npx tsx scripts/camera-probe.ts
 
+      - name: Ввод (клавиатура, мышь, геймпад)
+        run: npx tsx scripts/input-probe.ts
+
       - name: Персонажи
         run: npx tsx scripts/character-probe.ts
 

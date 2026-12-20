@@ -27,6 +27,9 @@ npx tsx scripts/city-probe.ts
 step 'камера: орбита, пол, коллизии бума'
 npx tsx scripts/camera-probe.ts
 
+step 'ввод: клавиатура, мышь, геймпад'
+npx tsx scripts/input-probe.ts
+
 step 'персонажи: меши, скиннинг, UV, габариты'
 npx tsx scripts/character-probe.ts
 
