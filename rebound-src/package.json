@@ -37,7 +37,9 @@
     "i18n": "tsx scripts/i18n-audit.ts",
     "content": "tsx scripts/content-audit.ts",
     "save:probe": "tsx scripts/save-probe.ts",
-    "assets:ingest": "node scripts/ingest-assets.mjs"
+    "assets:ingest": "node scripts/ingest-assets.mjs",
+    "model:intake": "tsx scripts/model-intake.ts",
+    "face:template": "tsx scripts/face-template.ts"
   },
   "dependencies": {
     "three": "0.187.0"
