@@ -18,7 +18,7 @@ export const CHAR_LOOKS: Record<string, CharacterOptions> = {
     hairStyle: 'short', top: '#f2f0ec', bottom: '#4e5468', shoes: '#f4f6fa', sole: '#c9d5e6',
     accent: '#8fd3d6', outfit: 'tee', sleeve: 'short', shorts: true, bareLegs: true, print: 'tummy',
     bandaid: true, socks: '#f6f3ec',
-    eye: '#7fb6dc', eyeDark: '#2c5776', lash: '#4a4152', height: 1.74, accessory: 'camera',
+    eye: '#7fb6dc', eyeDark: '#2c5776', lash: '#4a4152', height: 1.70, accessory: 'camera',
   },
   // Chips Jackson — brown locs, freckles, headphones round the neck, olive jacket.
   chips: {
@@ -28,7 +28,7 @@ export const CHAR_LOOKS: Record<string, CharacterOptions> = {
     accent: '#8c9a5c', outfit: 'jacket', sleeve: 'long', pants: true, boots: false,
     headphones: 'neck', eye: '#d3a34a', eyeDark: '#6d4d18', lash: '#2b2018',
     mouth: '#7e3f4c', blush: '#e08a86', headband: '#2f8f97', earrings: '#e8c15a',
-    height: 1.87, build: 1.05,
+    height: 1.80, build: 1.05,
   },
   // Mimi Rose — pink bob, green eyes, cream blouse, pink skirt.
   mimi: {
@@ -36,7 +36,7 @@ export const CHAR_LOOKS: Record<string, CharacterOptions> = {
     hairStyle: 'bob', top: '#f8ecd6', bottom: '#f0a4bc', accent: '#f8ecd6',
     shoes: '#c08a58', sole: '#f4e6d0', outfit: 'blouse', sleeve: 'long', skirt: true, bareLegs: true,
     socks: '#fdfbf6', sockStripe: '#f0b9cc', collar: '#f8ecd6', ribbon: '#e35d7a', bow: '#fdfbf6',
-    bag: '#f6eedb', eye: '#5fae86', eyeDark: '#2f6b4a', lash: '#7a4257', height: 1.6,
+    bag: '#f6eedb', eye: '#5fae86', eyeDark: '#2f6b4a', lash: '#7a4257', height: 1.57,
   },
   // Van Morozov — blond, black cap, orange plaid overshirt, red sneakers.
   van: {
@@ -44,7 +44,7 @@ export const CHAR_LOOKS: Record<string, CharacterOptions> = {
     hairStyle: 'spiky', top: '#231f26', bottom: '#4a4038', shoes: '#d94a3d', sole: '#f4efe6',
     accent: '#df7f3f', outfit: 'tee', sleeve: 'long', plaid: true, pants: true,
     cap: '#232028', capBrim: '#181720', eye: '#8fb4d6', eyeDark: '#32536f', lash: '#6b5b45',
-    height: 1.88, build: 1.04,
+    height: 1.82, build: 1.04,
   },
   // Noah Collins — silver hair, headphones, red smiley tee, grey shorts.
   noah: {
@@ -54,7 +54,7 @@ export const CHAR_LOOKS: Record<string, CharacterOptions> = {
     hairStyle: 'long', top: '#f2c445', accent: '#f6d97a', bottom: '#37b3a8', shoes: '#cc3b3b', bracelets: '#2fa8a0',
     sole: '#f4efe6', outfit: 'tee', sleeve: 'short', shorts: true, bareLegs: true,
     socks: '#f4f1ea', print: 'smiley', headphones: 'head', flower: '#d4372f', lash: '#5b5a66',
-    eye: '#7fb7d8', eyeDark: '#2f5b78', height: 1.78,
+    eye: '#7fb7d8', eyeDark: '#2f5b78', height: 1.73,
   },
   // Dawn Miller — afro, round glasses, yellow knit over a white shirt, jeans.
   dawn: {
@@ -62,7 +62,7 @@ export const CHAR_LOOKS: Record<string, CharacterOptions> = {
     hairStyle: 'wavy', top: '#fbf7ee', bottom: '#4d5f7a', shoes: '#f2f2f0', sole: '#dcdcd6',
     accent: '#f0cf5e', outfit: 'cardigan', sleeve: 'long', pants: true, bareLegs: false,
     glasses: true, collar: '#fbf7ee', lash: '#1d1620', mouth: '#8d4459', blush: '#d97a72',
-    eye: '#b07c40', eyeDark: '#5c3a1d', height: 1.69, build: 1.02,
+    eye: '#b07c40', eyeDark: '#5c3a1d', height: 1.63, build: 1.02,
   },
 
   // ── family & townsfolk ────────────────────────────────────────────────
@@ -80,7 +80,7 @@ export const CHAR_LOOKS: Record<string, CharacterOptions> = {
     hairStyle: 'long', top: '#2f3b52', bottom: '#2a2f3a', shoes: '#f2f2ee', sole: '#d8d8d0',
     accent: '#3c4a66', outfit: 'hoodie', sleeve: 'long', pants: true, bareLegs: false,
     eye: '#c8a13c', eyeDark: '#6d4d18', lash: '#241a14', freckles: true,
-    height: 1.79, build: 1.02,
+    height: 1.70, build: 1.02,
   },
   // Ms. Jackson — Chips' mum: bun, cardigan, warm and tired.
   msjackson: {
@@ -96,14 +96,14 @@ export const CHAR_LOOKS: Record<string, CharacterOptions> = {
     hairStyle: 'bob', top: '#e8e2d6', bottom: '#4a4a54', shoes: '#4a4038', sole: '#ded6c8',
     accent: '#9fb4a0', outfit: 'cardigan', sleeve: 'long', pants: true, bareLegs: false,
     eye: '#6a8fa8', eyeDark: '#33505f', lash: '#4a4038', collar: '#fbf7ee',
-    apron: '#5f6f66', height: 1.7, build: 1.0, proportions: 1.03,
+    apron: '#5f6f66', height: 1.63, build: 1.0, proportions: 1.03,
   },
   // Coach Ito — PE teacher, whistle round the neck, tracksuit.
   coach: {
     skin: '#e0b48c', hair: '#2b2b33', hairShade: '#1e1e24', hairHighlight: '#45454f',
     hairStyle: 'short', top: '#2f6b70', bottom: '#2f6b70', shoes: '#f2f2ee', sole: '#d8d8d0',
     accent: '#f2e2a8', outfit: 'tee', sleeve: 'long', pants: true, bareLegs: false,
-    eye: '#5b5b66', eyeDark: '#2a2a33', lash: '#222', height: 1.82, build: 1.06, proportions: 1.02,
+    eye: '#5b5b66', eyeDark: '#2a2a33', lash: '#222', height: 1.78, build: 1.06, proportions: 1.02,
     whistle: true,
   },
   // background students — same pipeline, different palettes
@@ -111,18 +111,18 @@ export const CHAR_LOOKS: Record<string, CharacterOptions> = {
     skin: '#f3d6bd', hair: '#4a3a35', hairShade: '#332622', hairHighlight: '#6b554c',
     hairStyle: 'short', top: '#dfe6f0', bottom: '#3a4152', shoes: '#f2f2ee', sole: '#dcdcd4',
     accent: '#dfe6f0', outfit: 'sailor', sleeve: 'long', pants: true, bareLegs: false,
-    eye: '#7a9bb5', eyeDark: '#33505f', height: 1.7,
+    eye: '#7a9bb5', eyeDark: '#33505f', height: 1.68,
   },
   studentB: {
     skin: '#c58f66', hair: '#231a15', hairShade: '#171110', hairHighlight: '#3b2a22',
     hairStyle: 'bob', top: '#f2e4ea', bottom: '#4a4458', shoes: '#2f2f35', sole: '#e8e4da',
     accent: '#f2e4ea', outfit: 'blouse', sleeve: 'short', skirt: true, bareLegs: true, socks: '#fdfbf6',
-    eye: '#8f6f43', eyeDark: '#4a3320', height: 1.62,
+    eye: '#8f6f43', eyeDark: '#4a3320', height: 1.58,
   },
   studentC: {
     skin: '#eed3b4', hair: '#7a5a3a', hairShade: '#5b4029', hairHighlight: '#9c7850',
     hairStyle: 'wavy', top: '#c9d8c4', bottom: '#43506b', shoes: '#f2f0e8', sole: '#dcd8cc',
     accent: '#c9d8c4', outfit: 'tee', sleeve: 'short', pants: true, bareLegs: false,
-    eye: '#6f9e7a', eyeDark: '#31543c', height: 1.73,
+    eye: '#6f9e7a', eyeDark: '#31543c', height: 1.71,
   },
 };

@@ -43,21 +43,27 @@ def _char(race, sex, age, height, muscle, weight, skin, **extra):
 # race: caucasian | african | asian;  age: young | old | child
 # muscle / weight: 0 = MakeHuman minimum, 0.5 = average, 1 = maximum
 # height: final body height in metres (normalised after morphing)
+# teen: 0 = взрослый, 1 = младший подросток (крупнее голова, уже плечи);
+# shoulders/waist/hips — поправки силуэта поверх макроса (см. shape_proportions).
+#
+# Каст — школьники 15–17 лет, кроме учительницы, тренера и старшей сестры.
+# Прежние высоты (1.74–1.88) делали из них взрослых мужчин: шестнадцатилетний
+# ростом 1.88 — это редкость, а весь класс такими быть не может.
 CAST = {
-    "kai": _char("caucasian", "male", "young", 1.74, 0.55, 0.45, "#f2d3b8"),
-    "noah": _char("caucasian", "male", "young", 1.79, 0.62, 0.42, "#f1d3b4"),
-    "chips": _char("african", "male", "young", 1.87, 0.80, 0.55, "#8a5b41"),
-    "mimi": _char("caucasian", "female", "young", 1.60, 0.35, 0.40, "#f9ddc2"),
-    "van": _char("caucasian", "male", "young", 1.88, 0.85, 0.60, "#f0cfae"),
-    "dawn": _char("african", "female", "young", 1.69, 0.45, 0.55, "#7b4b34"),
-    "bon": _char("african", "female", "child", 1.24, 0.40, 0.45, "#8a5b41"),
-    "kali": _char("african", "female", "young", 1.79, 0.50, 0.50, "#7d5039"),
+    "kai": _char("caucasian", "male", "young", 1.70, 0.45, 0.42, "#f2d3b8", teen=0.90),
+    "noah": _char("caucasian", "male", "young", 1.73, 0.50, 0.42, "#f1d3b4", teen=0.90),
+    "chips": _char("african", "male", "young", 1.80, 0.78, 0.52, "#8a5b41", teen=0.85, shoulders=1.05),
+    "mimi": _char("caucasian", "female", "young", 1.57, 0.25, 0.38, "#f9ddc2", teen=0.95, shoulders=0.96),
+    "van": _char("caucasian", "male", "young", 1.82, 0.72, 0.52, "#f0cfae", teen=0.85, shoulders=1.03),
+    "dawn": _char("african", "female", "young", 1.63, 0.30, 0.46, "#7b4b34", teen=0.95),
+    "bon": _char("african", "female", "child", 1.24, 0.35, 0.42, "#8a5b41", teen=0.60),
+    "kali": _char("african", "female", "young", 1.70, 0.42, 0.50, "#7d5039", teen=0.50),
     "msjackson": _char("african", "female", "old", 1.66, 0.35, 0.60, "#7a4d36"),
-    "maki": _char("asian", "female", "young", 1.70, 0.35, 0.45, "#f0d2b6"),
-    "coach": _char("asian", "male", "young", 1.82, 0.60, 0.55, "#e0b48c"),
-    "studentA": _char("caucasian", "male", "young", 1.70, 0.45, 0.40, "#f3d6bd"),
-    "studentB": _char("african", "female", "young", 1.62, 0.35, 0.40, "#c58f66"),
-    "studentC": _char("asian", "male", "young", 1.73, 0.45, 0.45, "#eed3b4"),
+    "maki": _char("asian", "female", "young", 1.63, 0.25, 0.42, "#f0d2b6", teen=0.90),
+    "coach": _char("asian", "male", "young", 1.78, 0.60, 0.55, "#e0b48c"),
+    "studentA": _char("caucasian", "male", "young", 1.68, 0.40, 0.38, "#f3d6bd", teen=0.95),
+    "studentB": _char("african", "female", "young", 1.58, 0.30, 0.42, "#c58f66", teen=0.95),
+    "studentC": _char("asian", "male", "young", 1.71, 0.42, 0.42, "#eed3b4", teen=0.90),
 }
 
 
@@ -171,6 +177,95 @@ def to_metres(verts: list[Vector], height: float, used: set[int] | None = None):
     out = [Vector((p.x * k, -p.z * k, p.y * k)) for p in verts]
     low = min(p.z for p in out)
     return [Vector((p.x, p.y, p.z - low)) for p in out], k
+
+
+# --------------------------------------------------------------------------- #
+# пропорции
+# --------------------------------------------------------------------------- #
+def _smoothstep(e0: float, e1: float, x: float) -> float:
+    t = 0.0 if e1 == e0 else min(1.0, max(0.0, (x - e0) / (e1 - e0)))
+    return t * t * (3 - 2 * t)
+
+
+def _band(t: float, lo: float, hi: float, feather: float) -> float:
+    """1 внутри полосы, 0 снаружи, плавно по краям — иначе на меше ступенька."""
+    return min(_smoothstep(lo - feather, lo + feather, t),
+               1.0 - _smoothstep(hi - feather, hi + feather, t))
+
+
+def shape_proportions(verts: list[Vector], spec: dict, height: float, used: set[int] | None = None):
+    """Подростковые и женские пропорции поверх макроса MakeHuman.
+
+    MakeHuman умеет «взрослый» макрос с поправкой на рост, но не умеет
+    шестнадцать лет: у него получается взрослый человек нужного роста —
+    широкие плечи, прямая талия, маленькая относительно тела голова. Для
+    каста это и было главной претензией: девочки выглядели как взрослые
+    мужчины в париках.
+
+    Здесь три вещи, которые дают «школьника» без новых ассетов:
+      • голова: у подростка она заметно крупнее относительно тела (≈7 голов
+        против 7.5–8 у взрослого) — масштабируем всё, что выше шеи, вокруг
+        точки шеи, вместе с костями (скелет строится по вершинам — сам
+        подтянется);
+      • плечи: у девочек и младших подростков уже, у спортсменов шире;
+      • талия и бёдра: талия сходится, бёдра расширяются — без этого силуэт
+        читается как мужской независимо от макроса.
+
+    Все поправки — плавные полосы по высоте (smoothstep по краям), поэтому
+    на теле нет ступенек; после правок рост нормируется обратно, чтобы
+    паспорт персонажа (и все расчёты камеры) остались прежними.
+    """
+    teen = float(spec.get("teen", 0.0))
+    female = spec["sex"] == "female"
+    head = 1.0 + 0.115 * teen
+    shoulders = float(spec.get("shoulders", 1.0)) * (1.0 - (0.11 if female else 0.03) * teen)
+    waist = float(spec.get("waist", 1.0)) * (0.91 if female else 1.0) * (0.985 if teen else 1.0)
+    hips = float(spec.get("hips", 1.0)) * (1.05 if female else 1.0)
+    chest = float(spec.get("chest", 1.0)) * (1.0 - 0.05 * teen)
+
+    neck = 0.845 * height            # точка вращения головы
+    head_top = max(p.z for p in verts) or height
+
+    out: list[Vector] = []
+    for p in verts:
+        t = p.z / height
+        x, y, z = p.x, p.y, p.z
+
+        # плечи: полоса от подмышек до ключиц
+        b = _band(t, 0.745, 0.845, 0.028)
+        xs = 1.0 + (shoulders - 1.0) * b
+        # грудная клетка — чуть уже у подростков, чтобы не читалась мужская «бочка»
+        bc = _band(t, 0.655, 0.745, 0.03)
+        xs *= 1.0 + (chest - 1.0) * bc
+        # талия
+        bw = _band(t, 0.565, 0.655, 0.03)
+        xs *= 1.0 + (waist - 1.0) * bw
+        zs = 1.0
+        # бёдра
+        bh = _band(t, 0.44, 0.565, 0.035)
+        xs *= 1.0 + (hips - 1.0) * bh
+
+        x *= xs
+        z = height * t + (z - height * t) * zs if zs != 1.0 else z
+
+        # голова: масштаб вокруг шеи
+        if z > neck - 1e-6 and head != 1.0:
+            f = 1.0 + (head - 1.0) * _smoothstep(neck, neck + 0.02 * height, z)
+            x *= f
+            y *= f
+            z = neck + (z - neck) * f
+
+        out.append(Vector((x, y, z)))
+
+    # рост должен остаться паспортным: после увеличения головы он подрос.
+    # Меряем по тем же вершинам, что и to_metres — по телу, а не по волосам:
+    # вспомогательные поверхности торчат выше макушки и иначе «съедают» рост.
+    pool = [out[i] for i in used] if used else out
+    total = max(p.z for p in pool) - min(p.z for p in pool)
+    if total > 1e-6 and abs(total - height) > 1e-4:
+        k = height / total
+        out = [Vector((p.x * k, p.y * k, p.z * k)) for p in out]
+    return out
 
 
 def build_mesh(verts: list[Vector], uvs: list[Vector], faces):
@@ -434,6 +529,7 @@ def build_character(name: str, spec: dict, *, rig: bool = False, quiet: bool = T
     apply_targets(verts, chain, quiet=quiet)
     body_ids = {i for vi, _ti in faces for i in vi}
     verts, k = to_metres(verts, spec["height"], body_ids)
+    verts = shape_proportions(verts, spec, spec["height"], body_ids)
     ob, index_map = build_mesh(verts, uvs, faces)
     ob.data.materials.append(skin_material(spec["skin"]))
 

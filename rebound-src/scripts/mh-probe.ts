@@ -24,9 +24,9 @@ const INDEX = JSON.parse(readFileSync(path.join(DIR, 'index.json'), 'utf8'));
 
 /** Паспорт роста из src/entities/cast.ts — сверяем, что геометрия не врёт. */
 const HEIGHT: Record<string, number> = {
-  kai: 1.74, noah: 1.79, chips: 1.87, mimi: 1.6, van: 1.88, dawn: 1.69,
-  bon: 1.24, kali: 1.79, msjackson: 1.66, maki: 1.7, coach: 1.82,
-  studentA: 1.7, studentB: 1.62, studentC: 1.73,
+  kai: 1.70, noah: 1.73, chips: 1.80, mimi: 1.57, van: 1.82, dawn: 1.63,
+  bon: 1.24, kali: 1.70, msjackson: 1.66, maki: 1.63, coach: 1.78,
+  studentA: 1.68, studentB: 1.58, studentC: 1.71,
 };
 
 const mdFlag = process.argv.indexOf('--markdown');
