@@ -16,7 +16,7 @@ export const CHAR_LOOKS: Record<string, CharacterOptions> = {
   kai: {
     skin: '#f2d3b8', hair: '#e2c184', hairShade: '#c9a866', hairHighlight: '#f7e6b6',
     hairStyle: 'short', top: '#f2f0ec', bottom: '#4e5468', shoes: '#f4f6fa', sole: '#c9d5e6',
-    accent: '#8fd3d6', outfit: 'tee', sleeve: 'short', shorts: true, bareLegs: true, print: 'tummy',
+    accent: '#8fd3d6', outfit: 'tee', sleeve: 'short', shorts: true, bareLegs: true, print: 'tummy', topLoose: 0.06,
     bandaid: true, socks: '#f6f3ec',
     eye: '#7fb6dc', eyeDark: '#2c5776', lash: '#4a4152', height: 1.70, accessory: 'camera',
   },
@@ -25,15 +25,15 @@ export const CHAR_LOOKS: Record<string, CharacterOptions> = {
     skin: '#9a6849', hair: '#4a332a', hairShade: '#33221b', hairHighlight: '#6b4a38',
     hairStyle: 'long', top: '#f4f0e6', bottom: '#22232a', shoes: '#f1eee4', sole: '#d6d0c2',
     freckles: true,
-    accent: '#8c9a5c', outfit: 'jacket', sleeve: 'long', pants: true, pantsLoose: 0.16, boots: false,
+    accent: '#8c9a5c', outfit: 'jacket', sleeve: 'long', pants: true, pantsLoose: 0.16, topLoose: 0.05, boots: false,
     headphones: 'neck', eye: '#d3a34a', eyeDark: '#6d4d18', lash: '#2b2018',
     mouth: '#7e3f4c', blush: '#e08a86', headband: '#2f8f97', earrings: '#e8c15a',
     height: 1.80, build: 1.05,
   },
   // Mimi Rose — pink bob, green eyes, cream blouse, pink skirt.
   mimi: {
-    skin: '#f9ddc2', hair: '#f4a6c2', hairShade: '#dd7ea8', hairHighlight: '#ffc4d8',
-    hairStyle: 'bob', top: '#f8ecd6', bottom: '#f0a4bc', accent: '#f8ecd6',
+    skin: '#f6d4b4', hair: '#f4a6c2', hairShade: '#dd7ea8', hairHighlight: '#ffc4d8',
+    hairStyle: 'bob', top: '#fdfaf2', bottom: '#e87fa4', accent: '#fdfaf2', topLoose: 0.15,
     shoes: '#c08a58', sole: '#f4e6d0', outfit: 'blouse', sleeve: 'long', skirt: true, bareLegs: true,
     socks: '#fdfbf6', sockStripe: '#f0b9cc', collar: '#f8ecd6', ribbon: '#e35d7a', bow: '#fdfbf6',
     bag: '#f6eedb', eye: '#5fae86', eyeDark: '#2f6b4a', lash: '#7a4257', height: 1.57,
@@ -42,7 +42,7 @@ export const CHAR_LOOKS: Record<string, CharacterOptions> = {
   van: {
     skin: '#f0cfae', hair: '#e8d9b4', hairShade: '#c6b183', hairHighlight: '#f8eed4',
     hairStyle: 'spiky', top: '#231f26', bottom: '#4a4038', shoes: '#d94a3d', sole: '#f4efe6',
-    accent: '#df7f3f', outfit: 'tee', sleeve: 'long', plaid: true, pants: true, pantsLoose: 0.13,
+    accent: '#df7f3f', outfit: 'tee', sleeve: 'long', plaid: true, pants: true, pantsLoose: 0.13, topLoose: 0.05,
     cap: '#232028', capBrim: '#181720', eye: '#8fb4d6', eyeDark: '#32536f', lash: '#6b5b45',
     height: 1.82, build: 1.04,
   },
@@ -52,7 +52,7 @@ export const CHAR_LOOKS: Record<string, CharacterOptions> = {
     // canon: long white hair — the boy Kai spots on the court
     // canon: жёлтая футболка, бирюзовый низ, красные кроссовки, браслеты
     hairStyle: 'long', top: '#f2c445', accent: '#f6d97a', bottom: '#37b3a8', shoes: '#cc3b3b', bracelets: '#2fa8a0',
-    sole: '#f4efe6', outfit: 'tee', sleeve: 'short', shorts: true, bareLegs: true,
+    sole: '#f4efe6', outfit: 'tee', sleeve: 'short', shorts: true, bareLegs: true, topLoose: 0.06,
     socks: '#f4f1ea', print: 'smiley', headphones: 'head', flower: '#d4372f', lash: '#5b5a66',
     eye: '#7fb7d8', eyeDark: '#2f5b78', height: 1.73,
   },

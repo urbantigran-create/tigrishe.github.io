@@ -248,6 +248,14 @@ def shape_proportions(verts: list[Vector], spec: dict, height: float, used: set[
         x *= xs
         z = height * t + (z - height * t) * zs if zs != 1.0 else z
 
+        # грудь подростка: у MakeHuman female-young она взрослая — на светлой
+        # блузке это читается как «без верха». Уменьшаем выступ по глубине,
+        # не трогая силуэт в плечах.
+        if female and teen > 0:
+            bb = _band(t, 0.665, 0.775, 0.03)
+            if bb > 0:
+                y *= 1.0 - 0.22 * teen * bb
+
         # голова: масштаб вокруг шеи
         if z > neck - 1e-6 and head != 1.0:
             f = 1.0 + (head - 1.0) * _smoothstep(neck, neck + 0.02 * height, z)

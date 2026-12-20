@@ -93,7 +93,11 @@ export interface GarmentOptions {
   uvMode?: 'atlas' | 'planar';
   /** Сколько повторов текстуры на метр для 'planar'. */
   uvScale?: number;
-  /** Проходов сглаживания поля покрытия (0 — резать как есть). */
+  /**
+   * Проходов сглаживания поля покрытия (по умолчанию 0 — резать как есть).
+   * Сглаживание на почти бинарном поле даёт лесенку вдоль реза, поэтому
+   * включать его можно только для покрытия, заданного гладкой функцией.
+   */
   smoothCoverage?: number;
 }
 
@@ -125,7 +129,7 @@ export function buildGarment(src: THREE.SkinnedMesh, opts: GarmentOptions): THRE
   // значения 0/1 и размытие симметрично), а зубчатую кромку у горловины и
   // проймы убирает: раньше она шла по вершинам сетки тела и выглядела как
   // пила на воротнике.
-  const smoothPasses = opts.smoothCoverage ?? 2;
+  const smoothPasses = opts.smoothCoverage ?? 0;
   if (smoothPasses > 0) {
     const neig = new Map<number, number[]>();
     for (let t = 0; t < idx.count; t += 3) {
@@ -141,12 +145,11 @@ export function buildGarment(src: THREE.SkinnedMesh, opts: GarmentOptions): THRE
     for (let pass = 0; pass < smoothPasses; pass++) {
       const next = Float32Array.from(cov);
       for (let i = 0; i < n; i++) {
-        if (cov[i] < 0.08 || cov[i] > 0.92) continue; // чистые 0/1 не трогаем
         const list = neig.get(i);
         if (!list) continue;
         let sum = 0;
         for (const j of list) sum += cov[j];
-        next[i] = cov[i] * 0.35 + (sum / list.length) * 0.65;
+        next[i] = cov[i] * 0.5 + (sum / list.length) * 0.5;
       }
       cov.set(next);
     }
@@ -181,9 +184,10 @@ export function buildGarment(src: THREE.SkinnedMesh, opts: GarmentOptions): THRE
 
   const emit = (p: THREE.Vector3, nn: THREE.Vector3, uv: [number, number] | null, iSkin: number[], wSkin: number[], edge: boolean, srcIndex: number) => {
     const k = positions.length / 3;
-    // постоянная толщина: частичный отступ на кромке = совпадение с кожей = z-fighting,
-    // поэтому кромку уводим не к телу, а чуть внутрь ткани
-    const t = opts.thickness * (edge ? 0.75 : 1);
+    // Кромка (подол, манжеты, ворот) уводится почти к коже: оболочка одежды
+    // открыта снизу, и на полном отступе край виден «дырой» — тёмные зубцы по
+    // линии реза. Прижатая кромка прячется за силуэтом тела.
+    const t = opts.thickness * (edge ? 0.3 : 1);
     tmp.copy(p).addScaledVector(nn, t);
     opts.displace?.(tmp, srcIndex, info);
     positions.push(tmp.x, tmp.y, tmp.z);
