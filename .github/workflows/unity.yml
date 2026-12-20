@@ -1,0 +1,94 @@
+name: Unity build
+
+# CI собирает Unity на раннере GitHub: в песочнице агента Unity нет (только
+# bpy/Blender), а лицензия Unity живёт в секретах репозитория. Агент читает
+# логи и артефакты через api.github.com, поэтому цикл «правка → сборка →
+# кадр» замыкается без Unity на машине агента.
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Что собирать
+        type: choice
+        options: [all, webgl, linux, windows]
+        default: all
+  push:
+    branches: [main]
+    paths:
+      - 'unity/**'
+      - '.github/workflows/unity.yml'
+
+concurrency:
+  group: unity-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.key }}
+    runs-on: ubuntu-latest
+    # Job-level `if` не видит matrix, поэтому фильтр по платформе живёт в
+    # шагах, вместе с проверкой лицензии: пока секретов нет, workflow остаётся
+    # зелёным и не шумит красным крестом на каждом пуше.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - key: webgl
+            target: WebGL
+            method: Rebound.EditorTools.CiBuild.BuildWebGL
+            path: unity/Builds/WebGL
+          - key: linux
+            target: StandaloneLinux64
+            method: Rebound.EditorTools.CiBuild.BuildLinux
+            path: unity/Builds/Linux
+          - key: windows
+            target: StandaloneWindows64
+            method: Rebound.EditorTools.CiBuild.BuildWindows
+            path: unity/Builds/Windows
+    env:
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Есть ли лицензия
+        id: licence
+        run: |
+          if [ -n "$UNITY_LICENSE" ] || [ -n "$UNITY_EMAIL" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Нет UNITY_LICENSE / UNITY_EMAIL в секретах — сборка пропущена."
+          fi
+
+      - name: Кэш Library
+        if: steps.licence.outputs.ready == 'true' && (github.event_name == 'push' || inputs.platform == 'all' || inputs.platform == matrix.key)
+        uses: actions/cache@v4
+        with:
+          path: unity/Library
+          key: library-${{ matrix.key }}-${{ hashFiles('unity/Packages/manifest.json', 'unity/Assets/**') }}
+          restore-keys: |
+            library-${{ matrix.key }}-
+            library-
+
+      - name: Build
+        if: steps.licence.outputs.ready == 'true' && (github.event_name == 'push' || inputs.platform == 'all' || inputs.platform == matrix.key)
+        uses: game-ci/unity-builder@v6.0.1
+        with:
+          projectPath: unity
+          targetPlatform: ${{ matrix.target }}
+          buildMethod: ${{ matrix.method }}
+          allowDirtyBuild: true
+
+      - name: Артефакт
+        if: steps.licence.outputs.ready == 'true' && (github.event_name == 'push' || inputs.platform == 'all' || inputs.platform == matrix.key)
+        uses: actions/upload-artifact@v4
+        with:
+          name: rebound-${{ matrix.key }}
+          path: ${{ matrix.path }}
+          if-no-files-found: error
+          retention-days: 14
