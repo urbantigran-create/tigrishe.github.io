@@ -35,7 +35,8 @@
     "verify": "bash scripts/verify.sh",
     "budget": "tsx scripts/frame-budget.ts",
     "i18n": "tsx scripts/i18n-audit.ts",
-    "content": "tsx scripts/content-audit.ts"
+    "content": "tsx scripts/content-audit.ts",
+    "save:probe": "tsx scripts/save-probe.ts"
   },
   "dependencies": {
     "three": "0.187.0"

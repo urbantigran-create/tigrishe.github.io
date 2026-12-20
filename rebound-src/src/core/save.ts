@@ -93,23 +93,65 @@ export function freshSave(settings: Partial<Settings> = {}): SaveData {
 
 let cached: SaveData | null = null;
 
-export function loadSave(): SaveData | null {
+/**
+ * Привести сохранение в порядок после чтения.
+ *
+ * Сохранение — это единственные данные игрока, которые переживают обновление
+ * игры, и единственные, которые может испортить пользователь (или старая
+ * версия). Поэтому здесь каждая ветка защищена: неизвестная графика
+ * откатывается на 'high', громкости зажимаются в 0..1, глава — в диапазон,
+ * который игра реально умеет запускать.
+ */
+function sanitize(data: SaveData, chapters: number): SaveData {
+  const s: Partial<Settings> = data.settings ?? {};
+  const clamp01 = (v: unknown, fallback: number) =>
+    typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : fallback;
+  data.settings = {
+    ...defaultSettings,
+    ...s,
+    lang: s.lang === 'en' ? 'en' : 'ru',
+    quality: s.quality === 'low' || s.quality === 'ultra' ? s.quality : 'high',
+    voVolume: clamp01(s.voVolume, defaultSettings.voVolume),
+    music: clamp01(s.music, defaultSettings.music),
+    sfx: clamp01(s.sfx, defaultSettings.sfx),
+    sensitivity: typeof s.sensitivity === 'number' && Number.isFinite(s.sensitivity)
+      ? Math.min(3, Math.max(0.2, s.sensitivity))
+      : defaultSettings.sensitivity,
+    voice: s.voice !== false,
+    subtitles: s.subtitles !== false,
+    invertY: s.invertY === true,
+    playerName: typeof s.playerName === 'string' ? s.playerName.slice(0, 24) : '',
+  };
+  const base = freshProgress();
+  const p = data.progress ?? base;
+  const chapter = Number(p.chapter);
+  const step = Number(p.step);
+  data.progress = {
+    ...base,
+    ...p,
+    chapter: Number.isFinite(chapter) ? Math.min(Math.max(0, Math.round(chapter)), Math.max(0, chapters - 1)) : 0,
+    step: Number.isFinite(step) ? Math.max(0, Math.round(step)) : 0,
+    flags: p.flags && typeof p.flags === 'object' ? p.flags : {},
+    notes: Array.isArray(p.notes) ? p.notes.filter((n) => typeof n === 'string').slice(-40) : [],
+    achievements: Array.isArray(p.achievements) ? p.achievements.filter((a) => typeof a === 'string') : [],
+    seenTitles: Array.isArray(p.seenTitles) ? p.seenTitles.filter((n) => Number.isFinite(n)) : [],
+    photos: Array.isArray(p.photos) ? p.photos.filter((ph) => ph && typeof ph.url === 'string').slice(-12) : [],
+    stats: { ...base.stats, ...(p.stats ?? {}) },
+    finished: p.finished === true,
+  };
+  data.version = typeof data.version === 'number' ? data.version : 1;
+  return data;
+}
+
+export function loadSave(chapters = 3): SaveData | null {
   if (cached) return cached;
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return null;
     const data = JSON.parse(raw) as SaveData;
     if (!data || typeof data !== 'object' || !data.progress) return null;
-    data.settings = { ...defaultSettings, ...(data.settings || {}) };
-    const p = data.progress;
-    p.stats = { ...freshProgress().stats, ...(p.stats || {}) };
-    p.notes ||= [];
-    p.achievements ||= [];
-    p.photos ||= [];
-    p.flags ||= {};
-    p.seenTitles ||= [];
-    cached = data;
-    return data;
+    cached = sanitize(data, chapters);
+    return cached;
   } catch {
     return null;
   }

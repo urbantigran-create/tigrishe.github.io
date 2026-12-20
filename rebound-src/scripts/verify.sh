@@ -39,6 +39,9 @@ npx tsx scripts/i18n-audit.ts
 step 'содержание: диалоги, переходы, озвучка'
 npx tsx scripts/content-audit.ts
 
+step 'сохранения: старый формат, мусор, переполнение'
+npx tsx scripts/save-probe.ts
+
 step 'бюджет кадра'
 npx tsx scripts/frame-budget.ts
 

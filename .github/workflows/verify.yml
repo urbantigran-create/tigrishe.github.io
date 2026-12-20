@@ -58,6 +58,9 @@ jobs:
       - name: Содержание (диалоги, переходы, озвучка)
         run: npx tsx scripts/content-audit.ts
 
+      - name: Сохранения
+        run: npx tsx scripts/save-probe.ts
+
       - name: Бюджет кадра
         run: npx tsx scripts/frame-budget.ts
 
