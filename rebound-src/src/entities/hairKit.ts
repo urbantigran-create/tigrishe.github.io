@@ -339,6 +339,38 @@ export function buildHair(
       }
       break;
     }
+    case 'shaggy': {
+      // «Взлохмаченная» короткая стрижка по карточке KAI: рваная чёлка,
+      // пряди у висков и торчащие кончики по всей кромке — не горшок.
+      bangs(7, 1.02, 0.30, 0.075);
+      sideLock(1, 0.05, 0.05, 0.022);
+      sideLock(-1, 0.05, 0.05, 0.022);
+      for (const side of [-1, 1] as const) {
+        // длинная прядь у виска, почти до скулы
+        add(
+          patch(shape, {
+            u0: side * 0.55, u1: side * 1.05, v0: 0.42, v1: -0.55,
+            grow: 0.028, segU: 6, segV: 7, taper: 0.4, tipGrow: 0.02,
+            material: side > 0 ? main : dark,
+          }),
+          main,
+        );
+      }
+      // торчащие пряди по кромке: от затылка до висков, разной длины
+      for (let i = 0; i < 14; i++) {
+        const a = Math.PI - 2.2 + (i / 13) * 4.4;
+        const v = 0.45 + ((i * 0.41) % 1) * 0.5;
+        const p = onShell(shape, a, v, 0.028);
+        const len = shape.rx * (0.3 + ((i * 0.53) % 1) * 0.22);
+        const tuft = new THREE.Mesh(new THREE.ConeGeometry(shape.rx * 0.12, len, 4), i % 3 === 0 ? dark : main);
+        tuft.position.copy(p);
+        const out = p.clone().sub(new THREE.Vector3(shape.cx, shape.cy, shape.cz)).normalize();
+        out.add(new THREE.Vector3(0, 0.75, 0)).normalize();
+        tuft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), out);
+        g.add(tuft);
+      }
+      break;
+    }
     case 'bob': {
       bangs(5, 0.95, 0.32, 0.05);
       // боб: виски зависают над скулами, кончики чуть внутрь. Верх пряди

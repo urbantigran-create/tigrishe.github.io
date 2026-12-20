@@ -14,7 +14,7 @@ import { FaceAtlas, type Emotion, type MouthShape } from './animeFace';
 import type { FaceStyle } from './animeFace';
 
 export type { Emotion };
-export type HairStyle = 'short' | 'bob' | 'long' | 'ponytail' | 'spiky' | 'wavy';
+export type HairStyle = 'short' | 'shaggy' | 'bob' | 'long' | 'ponytail' | 'spiky' | 'wavy';
 export type Outfit = 'tee' | 'blouse' | 'jacket' | 'cardigan' | 'sailor' | 'hoodie';
 
 export interface CharacterOptions {
@@ -67,6 +67,12 @@ export interface CharacterOptions {
   blush?: string;
   bow?: string;
   headphones?: 'head' | 'neck';
+  /** Торчащая прядь-антенна на макушке (по карточке KAI). */
+  ahoge?: boolean;
+  /** Крупный бант на голове — у Mimi он на правой стороне. */
+  headBow?: string;
+  /** Капюшон худи под пиджаком/курткой: валик ткани у шеи. */
+  hood?: boolean;
   /** цвет браслетов на запястьях (по канону у Noah) */
   bracelets?: string;
   fannyPack?: string;

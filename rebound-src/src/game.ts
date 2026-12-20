@@ -810,6 +810,9 @@ export class Game {
     this.syncLock();
     await this.ui.fade(true, 420);
     this.audio.startMusic('day');
+    // вступление играем не здесь: в этот момент экран закрыт заставкой
+    // главы, и катсценка уходила бы под неё
+    if (index === 0) this.pendingIntro = true;
     if (index === 0) {
       window.setTimeout(() => this.ui.toast(this.input.touchMode ? t('ui.tips_mobile') : t('ui.tips_pc'), 5200), 2600);
     }
@@ -983,7 +986,9 @@ export class Game {
   }
 
   private updateInteractions() {
-    if (this.mode !== 'play' || this.paused || this.dialogue.active || this.basket.active || this.photo.active || this.training.active) {
+    if (this.mode !== 'play' || this.paused || this.dialogue.active || this.basket.active || this.photo.active || this.training.active
+      || this.rig.mode === 'cutscene') {
+      // в катсценке подсказка «Поговорить · Мими» поверх кадра — мусор
       this.ui.hidePrompt();
       this.interactTarget = null;
       return;
@@ -1273,7 +1278,14 @@ export class Game {
         this.audio.whoosh();
         await this.ui.chapterCard(num, ls(title), ls(subtitle));
       },
-      dialog: (id) => new Promise<void>((resolve) => {
+      dialog: async (id) => {
+        // вступление — перед первой репликой главы: заставка главы уже ушла,
+        // игрок уже в мире, и катсценка читается как начало сцены
+        if (this.pendingIntro) {
+          this.pendingIntro = false;
+          await this.playShots(this.introShots(), true);
+        }
+        return new Promise<void>((resolve) => {
         this.freePointer();
         this.partnerSet = null;
         this.dialogue.start(id, () => resolve());
@@ -1282,7 +1294,8 @@ export class Game {
         this.framePartner();
         this.currentPartner = this.nearestNpc(9);
         this.partnerSet = this.currentPartner?.id ?? null;
-      }),
+        });
+      },
       objective: (text, sub, pos, radius) => new Promise<void>((resolve) => {
         if (this.objective) {
           const prev = this.objective.resolve;
@@ -1358,16 +1371,83 @@ export class Game {
     else npc.char.group.rotation.y = Math.PI;
   }
 
+  /**
+   * Катсценка: последовательность кадров с паузами.
+   *
+   * Сценарий описывает кадры в мировых координатах, а не в «сдвигах от
+   * камеры», поэтому их можно ставить по геометрии сцены. Игрок на время
+   * катсценки отпускается (иначе он убегает из кадра), полосы включаются,
+   * в конце камера возвращается в обычную орбиту.
+   */
+  /** Вступление главы 1 ждёт первого диалога (см. host().dialog). */
+  private pendingIntro = false;
+
+  private async playShots(shots: { pos: THREE.Vector3; look: THREE.Vector3; dur: number }[], letterbox = true) {
+    if (!shots.length) return;
+    const wasLocked = this.player.locked;
+    this.player.locked = true;
+    this.freePointer();
+    if (letterbox) this.ui.letterbox(true);
+    for (const shot of shots) {
+      this.rig.cutTo(shot.pos, shot.look);
+      await new Promise((r) => window.setTimeout(r, Math.max(200, shot.dur * 1000)));
+    }
+    this.rig.follow();
+    if (letterbox) this.ui.letterbox(false);
+    this.player.locked = wasLocked;
+  }
+
+  /**
+   * Вступление главы 1: три кадра вместо «сразу вывалились в игру».
+   *   1) общий план: школа и двор, игрок спиной;
+   *   2) средний план: Kaй, камера на груди;
+   *   3) кадр через плечо — на того, кто стоит рядом (или на вход в школу).
+   */
+  private introShots(): { pos: THREE.Vector3; look: THREE.Vector3; dur: number }[] {
+    const p = this.player.pos.clone();
+    const yaw = this.player.yaw;
+    const fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+    const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
+    const shots: { pos: THREE.Vector3; look: THREE.Vector3; dur: number }[] = [];
+
+    const wide = p.clone().addScaledVector(fwd, -9.5).addScaledVector(right, 3.2);
+    wide.y = p.y + 4.1;
+    const wideLook = p.clone().addScaledVector(fwd, 7).setY(p.y + 1.4);
+    shots.push({ pos: wide, look: wideLook, dur: 2.6 });
+
+    const face = p.clone().addScaledVector(fwd, 2.5).addScaledVector(right, 1.15);
+    face.y = p.y + 1.5;
+    shots.push({ pos: face, look: p.clone().setY(p.y + 1.42), dur: 2.4 });
+
+    const partner = this.nearestNpc(9);
+    const target = partner ? partner.char.group.position.clone().setY(p.y + 1.35) : p.clone().addScaledVector(fwd, 6).setY(p.y + 1.3);
+    const ots = p.clone().addScaledVector(fwd, -0.9).addScaledVector(right, 0.85);
+    ots.y = p.y + 1.62;
+    shots.push({ pos: ots, look: target, dur: 2.6 });
+    return shots;
+  }
+
   private framePartner() {
     const partner = this.nearestNpc(9);
     if (!partner) return;
+    // кадр «через плечо»: камера за спиной игрока, партнёр — в трети кадра.
+    // Раньше она стояла сбоку в 3.4 м и оба висели в пустоте по краям.
+    // Двухфигурный кадр: камера сбоку от середины линии «игрок — партнёр»,
+    // на уровне плеч, смотрит в точку между ними. Раньше камера стояла в
+    // 3.4 м сбоку и оба висели по краям кадра, а через плечо партнёр влезал
+    // в объектив головой. Так в кадре обе фигуры и видно, кто с кем говорит.
     const a = this.player.pos.clone();
     const b = partner.char.group.position.clone();
-    const mid = a.clone().add(b).multiplyScalar(0.5);
-    const dir = b.clone().sub(a).normalize();
+    const mid = a.clone().lerp(b, 0.5);
+    const dir = b.clone().sub(a).setY(0).normalize();
     const side = new THREE.Vector3(-dir.z, 0, dir.x);
-    const camPos = mid.clone().add(side.multiplyScalar(3.4)).add(new THREE.Vector3(0, 2.0, 0)).sub(dir.multiplyScalar(0.6));
-    this.rig.cutTo(camPos, mid.clone().add(new THREE.Vector3(0, 1.3, 0)));
+    const camPos = mid.clone()
+      .addScaledVector(side, 2.7)
+      .addScaledVector(dir, -1.35)
+      .add(new THREE.Vector3(0, 1.62, 0));
+    const look = mid.clone().add(new THREE.Vector3(0, 1.28, 0));
+    this.rig.cutTo(camPos, look);
+    this.ui.letterbox(true);
   }
 
   private async chapterEnding(index: number) {

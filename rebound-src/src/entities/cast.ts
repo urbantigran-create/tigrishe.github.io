@@ -12,13 +12,15 @@ import type { CharacterOptions } from './character';
  * the class president with headphones on his head.
  */
 export const CHAR_LOOKS: Record<string, CharacterOptions> = {
-  // Kai Han — canon: blond that darkens to light brown, blue eyes, plaster, white tee.
+  // Kai Han — по официальной карточке персонажа (арт @octo__pie):
+  // пепельно-белёсые волосы с торчащей прядью, серо-голубые глаза, серое худи
+  // под тёмно-синим пиджаком, чёрные карго, белые кроссовки, камера на шее.
   kai: {
-    skin: '#f2d3b8', hair: '#e2c184', hairShade: '#c9a866', hairHighlight: '#f7e6b6',
-    hairStyle: 'short', top: '#f2f0ec', bottom: '#4e5468', shoes: '#f4f6fa', sole: '#c9d5e6',
-    accent: '#8fd3d6', outfit: 'tee', sleeve: 'short', shorts: true, bareLegs: true, print: 'tummy', topLoose: 0.06,
-    bandaid: true, socks: '#f6f3ec',
-    eye: '#7fb6dc', eyeDark: '#2c5776', lash: '#4a4152', height: 1.70, accessory: 'camera',
+    skin: '#f0d3ba', hair: '#e6dcc4', hairStyle: 'shaggy', top: '#9aa2ad', bottom: '#26272e', shoes: '#f4f5f7',
+    accent: '#2c2e3d', outfit: 'cardigan', sleeve: 'long', pants: true, bareLegs: false, pantsLoose: 0.14, topLoose: 0.02,
+    hairShade: '#c2b697', hairHighlight: '#f7f2e4', ahoge: true, hood: true, print: undefined,
+    socks: '#f3f4f6', sole: '#d8d8d2', bandaid: true, accessory: 'camera',
+    eye: '#a7b6c9', eyeDark: '#4f6076', lash: '#4a4152', height: 1.70,
   },
   // Chips Jackson — brown locs, freckles, headphones round the neck, olive jacket.
   chips: {
@@ -30,13 +32,15 @@ export const CHAR_LOOKS: Record<string, CharacterOptions> = {
     mouth: '#7e3f4c', blush: '#e08a86', headband: '#2f8f97', earrings: '#e8c15a',
     height: 1.80, build: 1.05,
   },
-  // Mimi Rose — pink bob, green eyes, cream blouse, pink skirt.
+  // Mimi Rose — по листам персонажа: розовые волнистые волосы с длинными
+  // прядями у лица, крупный бант на голове, розовая лента на воротнике белой
+  // блузы, розовая малиновая радужка.
   mimi: {
-    skin: '#f6d4b4', hair: '#f4a6c2', hairShade: '#dd7ea8', hairHighlight: '#ffc4d8',
-    hairStyle: 'bob', top: '#fdfaf2', bottom: '#e87fa4', accent: '#fdfaf2', topLoose: 0.15,
+    skin: '#f6d4b4', hair: '#f7c3d6', hairShade: '#e08fb0', hairHighlight: '#ffdce9',
+    hairStyle: 'bob', top: '#fdfbf5', bottom: '#e2628f', accent: '#fdfbf5', topLoose: 0.15,
     shoes: '#c08a58', sole: '#f4e6d0', outfit: 'blouse', sleeve: 'long', skirt: true, bareLegs: true,
-    socks: '#fdfbf6', sockStripe: '#f0b9cc', collar: '#f8ecd6', ribbon: '#e35d7a', bow: '#fdfbf6',
-    bag: '#f6eedb', eye: '#5fae86', eyeDark: '#2f6b4a', lash: '#7a4257', height: 1.57,
+    socks: '#fdfbf6', sockStripe: '#f0b9cc', collar: '#fdfbf5', ribbon: '#e04a86', bow: '#f2a0bf',
+    headBow: '#e6427f', bag: '#f3e8d6', eye: '#e0608c', eyeDark: '#8d2b50', lash: '#7a4257', height: 1.57,
   },
   // Van Morozov — blond, black cap, orange plaid overshirt, red sneakers.
   van: {

@@ -273,7 +273,9 @@ export class HumanCharacter {
       buildGarment(src, {
         name: 'bottom',
         material: bottomMat,
-        thickness: skirt ? 0.009 : 0.006,
+        // 6 мм не хватало: вдоль голени сквозила кожа, брюки читались
+        // «нарисованными» на ноге
+        thickness: skirt ? 0.010 : 0.012,
         coverage: (i, info) => {
           const region = info.region[i];
           const y = info.pos[i].y;
@@ -417,8 +419,8 @@ export class HumanCharacter {
       this.boneSpace(body, 'neck01').add(collar);
     }
 
-    // капюшон худи (kali)
-    if (o.outfit === 'hoodie') {
+    // капюшон худи: у kali это сама куртка, у kai — худи ПОД пиджаком
+    if (o.outfit === 'hoodie' || o.hood) {
       const hoodMat = toon(o.accent ?? o.top, { doubleSide: true });
       const neck = this.boneSpace(body, 'neck01');
       const roll = new THREE.Mesh(new THREE.TorusGeometry(m.eyeDist * 1.35, 0.028, 8, 26), hoodMat);
@@ -429,11 +431,13 @@ export class HumanCharacter {
       bag.scale.set(m.eyeDist * 1.5, h * 0.075, 0.055);
       bag.position.set(0, m.shoulderY + h * 0.005, -0.075);
       neck.add(bag);
+      if (!o.hood) {
       // карман-кенгуру: плоская накладка спереди
       const pocketY = m.hipY + h * 0.05;
       const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.085, 0.012), hoodMat);
       pocket.position.set(0, pocketY, this.clothZ(info, pocketY, 0.004));
       this.boneSpace(body, 'spine03').add(pocket);
+      }
     }
 
     // матросский воротник (studentA)
@@ -891,6 +895,47 @@ export class HumanCharacter {
         group.position.set(0, m.shoulderY + h * 0.005, head.cz - head.rz * 0.4);
       }
       put(group);
+    }
+
+    if (o.ahoge) {
+      // Торчащая прядь на макушке — по карточке KAI это главная примета
+      // силуэта: без неё «взлохмаченность» читается просто как грязная голова.
+      const hairMat = toon(o.hair);
+      const hd = this.headShape();
+      const base = new THREE.Vector3(hd.cx, hd.cy + hd.ry * 0.92, hd.cz + hd.rz * 0.05);
+      const curve = new THREE.CatmullRomCurve3([
+        base,
+        base.clone().add(new THREE.Vector3(hd.rx * 0.06, hd.ry * 0.32, hd.rz * 0.06)),
+        base.clone().add(new THREE.Vector3(hd.rx * 0.3, hd.ry * 0.46, hd.rz * 0.2)),
+        base.clone().add(new THREE.Vector3(hd.rx * 0.52, hd.ry * 0.32, hd.rz * 0.3)),
+      ]);
+      const strand = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, hd.rx * 0.05, 6, false), hairMat);
+      strand.name = 'ahoge';
+      space.add(strand);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(hd.rx * 0.05, hd.rx * 0.16, 6), hairMat);
+      tip.position.copy(curve.getPoint(1));
+      tip.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), curve.getTangent(1));
+      space.add(tip);
+    }
+
+    if (o.headBow) {
+      // Крупный бант сбоку — визитная карточка Mimi
+      const bowMat = toon(o.headBow, { doubleSide: true });
+      const hd = this.headShape();
+      const bow = new THREE.Group();
+      for (const side of [-1, 1] as const) {
+        const wing = new THREE.Mesh(new THREE.ConeGeometry(hd.rx * 0.36, hd.rx * 0.78, 5), bowMat);
+        wing.rotation.z = (side * Math.PI) / 2;
+        wing.position.set(side * hd.rx * 0.38, 0, 0);
+        wing.scale.set(1, 1, 0.6);
+        bow.add(wing);
+      }
+      const knot = new THREE.Mesh(new THREE.SphereGeometry(hd.rx * 0.17, 10, 8), bowMat);
+      bow.add(knot);
+      bow.position.set(hd.rx * 0.7, hd.cy + hd.ry * 0.5, hd.cz - hd.rz * 0.05);
+      bow.rotation.set(0.15, 0.55, -0.3);
+      bow.name = 'headBow';
+      space.add(bow);
     }
 
     if (o.bracelets) {

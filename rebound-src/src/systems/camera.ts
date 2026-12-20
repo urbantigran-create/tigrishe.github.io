@@ -7,6 +7,8 @@ const CAM_BOOM_STEPS = 14;
 const PIVOT_LIFT = 0.55;
 /** Минимальная доля бума: ближе подпускать нельзя, иначе камера в голове. */
 const BOOM_MIN = 0.18;
+/** Ближе этого к цели камеру не подпускаем: иначе lookAt вырождается. */
+const MIN_AIM_DIST = 0.4;
 
 export type CameraMode = 'follow' | 'fixed' | 'photo' | 'cutscene';
 
@@ -23,6 +25,7 @@ export class CameraRig {
   private fixedPos = new THREE.Vector3();
   private fixedLook = new THREE.Vector3();
   private followFocus = new THREE.Vector3();
+  private lookTarget = new THREE.Vector3();
   private bobT = 0;
   /** Доступность: отключает покачивание и тряску. */
   reducedMotion = false;
@@ -37,6 +40,10 @@ export class CameraRig {
   private camRadius = 0.34;
   /** Seconds during which a scripted cut is ignored because the player just looked. */
   private lookHold = 0;
+  /** Время с начала кадра-катсценки: по нему едет «дыхание» камеры. */
+  private shotTime = 0;
+  /** Насколько катсценка уже «села» на место (0..1). */
+  private shotSettle = 0;
 
   constructor(aspect: number) {
     this.camera = new THREE.PerspectiveCamera(58, aspect, 0.1, 420);
@@ -78,8 +85,52 @@ export class CameraRig {
     if (instant) {
       this.pos.copy(this.pivot()).add(this.offset());
       this.camera.position.copy(this.pos);
-      this.camera.lookAt(focus.x, focus.y + 0.25, focus.z);
+      this.aim(new THREE.Vector3(focus.x, focus.y + 0.25, focus.z));
     }
+  }
+
+  /**
+   * Навести камеру так, чтобы её никогда не переворачивало.
+   *
+   * THREE.lookAt строит базис из направления и вектора up. Если направление
+   * почти вертикальное (камера над целью или строго под ней) или если камера
+   * случайно оказалась в самой цели, крестное произведение вырождается — и
+   * картинка встаёт с ног на голову (или трясётся кадр за кадром). Отсюда и
+   * «камера переворачивается». Держим: минимальную дистанцию до цели и
+   * запасной up, если смотрим почти вертикально.
+   */
+  private aim(target: THREE.Vector3) {
+    const pos = this.camera.position;
+    const dir = target.clone().sub(pos);
+    let len = dir.length();
+    if (len < 1e-4) {
+      // камера ровно в цели — отодвигаем назад по прежнему взгляду
+      const back = new THREE.Vector3(0, 0, 1).applyQuaternion(this.camera.quaternion);
+      pos.addScaledVector(back, 0.35);
+      return;
+    }
+    if (len < MIN_AIM_DIST) {
+      dir.multiplyScalar(MIN_AIM_DIST / len);
+      pos.copy(target).sub(dir);
+      len = MIN_AIM_DIST;
+    }
+    dir.multiplyScalar(1 / len);
+
+    // «Верх» камеры: мировой верх, спроецированный на плоскость взгляда.
+    // Цепочка «прошлый верх» тут не годится — крен медленно уползал, и в
+    // какой-то момент кадр переворачивался. У мирового верха абсолютная
+    // привязка, поэтому горизонт всегда ровный. Вырожденный случай — взгляд
+    // строго вниз/вверх: там проекция нулевая, и мы держим прежний верх,
+    // чтобы не было рывка.
+    const worldUp = new THREE.Vector3(0, 1, 0);
+    const up = worldUp.addScaledVector(dir, -worldUp.dot(dir));
+    if (up.lengthSq() < 1e-4) {
+      const prevUp = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
+      up.copy(prevUp).addScaledVector(dir, -prevUp.dot(dir));
+      if (up.lengthSq() < 1e-6) up.set(0, 0, -1).addScaledVector(dir, dir.z);
+    }
+    this.camera.up.copy(up.normalize());
+    this.camera.lookAt(pos.clone().add(dir));
   }
 
   /** Точка вращения: чуть выше головы персонажа. */
@@ -144,7 +195,7 @@ export class CameraRig {
       this.bobT += dt * (4 + moving * 10);
       const bob = this.reducedMotion ? 0 : Math.sin(this.bobT) * 0.02 * moving;
       this.camera.position.y += bob;
-      this.camera.lookAt(this.followFocus.x, this.followFocus.y + 0.25, this.followFocus.z);
+      this.aim(this.lookTarget.set(this.followFocus.x, this.followFocus.y + 0.25, this.followFocus.z));
       this.roll *= 0.9;
       this.camera.rotation.z = this.roll;
     } else if (this.mode === 'photo') {
@@ -155,10 +206,27 @@ export class CameraRig {
       this.camera.fov += ((58 / this.photoZoom) - this.camera.fov) * Math.min(1, dt * 8);
       this.camera.updateProjectionMatrix();
     } else if (this.mode === 'cutscene') {
-      this.pos.lerp(this.fixedPos, Math.min(1, dt * 3.2));
-      this.lookGoal.lerp(this.fixedLook, Math.min(1, dt * 3.2));
-      this.camera.position.copy(this.pos);
-      this.camera.lookAt(this.lookGoal);
+      // Катсценка не должна стоять как штатив: после того как камера села,
+      // добавляем медленное «дыхание» — микро-наезд и уход вбок. Это то, что
+      // отличает живой кадр от статичной картинки.
+      this.shotTime += dt;
+      const ease = Math.min(1, dt * 3.2);
+      this.pos.lerp(this.fixedPos, ease);
+      this.lookGoal.lerp(this.fixedLook, ease);
+      const settled = this.pos.distanceTo(this.fixedPos) < 0.12;
+      this.shotSettle = Math.max(this.shotSettle, settled ? Math.min(1, this.shotSettle + dt * 1.4) : 0);
+      const drift = this.shotSettle * 0.16;
+      const dir = new THREE.Vector3().subVectors(this.lookGoal, this.pos);
+      if (dir.lengthSq() > 1e-6) {
+        dir.normalize();
+        const side = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
+        const sway = Math.sin(this.shotTime * 0.42) * drift;
+        const push = Math.cos(this.shotTime * 0.31) * drift * 0.5;
+        this.camera.position.copy(this.pos).addScaledVector(side, sway).addScaledVector(dir, push);
+      } else {
+        this.camera.position.copy(this.pos);
+      }
+      this.aim(this.lookGoal);
     }
     if (this.reducedMotion) this.shakeT = 0;
     if (this.shakeT > 0) {
@@ -197,6 +265,8 @@ export class CameraRig {
     // fresh look wins for a couple of seconds.
     if (this.lookHold > 0) return;
     this.mode = 'cutscene';
+    this.shotTime = 0;
+    this.shotSettle = 0;
     this.fixedPos.copy(pos);
     this.fixedLook.copy(look);
     if (instant) {

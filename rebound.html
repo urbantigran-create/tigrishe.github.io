@@ -8,42 +8,232 @@
 <link rel="canonical" href="./rebound/" />
 <link rel="icon" href="./rebound/assets/icon-192.png" />
 <style>
-  html, body { height: 100%; margin: 0; background: radial-gradient(120% 120% at 50% 0%, #1b2440, #070b14 70%);
-    color: #fff; font-family: "Trebuchet MS", system-ui, sans-serif; display: grid; place-items: center; text-align: center; }
-  a { color: #ffb3c8; }
-  .wrap { padding: 24px; max-width: 520px; }
-  .logo { font-family: Georgia, serif; font-size: clamp(34px, 9vw, 52px); letter-spacing: 6px; }
-  .sub { letter-spacing: 7px; text-transform: uppercase; font-size: 12px; color: #ffb3c8; margin: 6px 0 20px; }
-  .btn { display: inline-block; margin-top: 18px; padding: 13px 24px; border-radius: 14px; border: 0; cursor: pointer;
-    background: linear-gradient(180deg, #ff96b4, #ff5f8d); color: #2a0b17; text-decoration: none; font-weight: 700; font-size: 15px; }
-  .btn.ghost { background: transparent; color: #ffd6e0; border: 1px solid rgba(255,255,255,.25); margin-left: 8px; }
-  .status { margin-top: 14px; font-size: 12px; color: #9db0c9; min-height: 16px; }
-  .foot { margin-top: 22px; font-size: 11px; color: #6d80a0; line-height: 1.6; }
-  .bar { width: 220px; height: 4px; border-radius: 4px; background: rgba(255,255,255,.12); margin: 18px auto 0; overflow: hidden; }
-  .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #8fe7dd, #ffd9e4); transition: width .25s ease; }
+  :root {
+    --ink: #0b0f19;
+    --pink: #ff87ad;
+    --pink-deep: #e6427c;
+    --teal: #6fe3d2;
+    --paper: #f7f3ea;
+    --font-story: 'Georgia', 'Times New Roman', serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--ink);
+    color: #fff;
+    font-family: 'Trebuchet MS', system-ui, sans-serif;
+    overflow-x: hidden;
+  }
+
+  /* ── герой: кадр с крыши на весь экран ───────────────────────────── */
+  .hero { position: relative; min-height: 100svh; display: grid; align-items: end; overflow: hidden; }
+  .hero__art {
+    position: absolute; inset: 0;
+    background: url('./rebound/assets/keyart.jpg') center 32% / cover no-repeat;
+    transform: scale(1.04);
+    animation: drift 26s ease-in-out infinite alternate;
+  }
+  @keyframes drift { from { transform: scale(1.04) translate3d(0,0,0); } to { transform: scale(1.1) translate3d(-1.4%, -1%, 0); } }
+  .hero__veil {
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(120% 90% at 18% 12%, rgba(11,15,25,.15), rgba(11,15,25,.82) 68%),
+      linear-gradient(180deg, rgba(11,15,25,.55) 0%, rgba(11,15,25,.15) 38%, rgba(11,15,25,.92) 88%);
+  }
+  .hero__inner {
+    position: relative; width: min(1120px, 92vw); margin: 0 auto;
+    padding: 0 0 clamp(28px, 6vh, 64px);
+    display: grid; gap: clamp(18px, 3vh, 30px);
+  }
+
+  /* ── логотип ─────────────────────────────────────────────────────── */
+  .lockup { text-align: left; }
+  .kicker {
+    display: inline-flex; align-items: center; gap: 10px;
+    font-size: 11px; letter-spacing: .34em; text-transform: uppercase;
+    color: var(--teal); margin-bottom: 14px;
+  }
+  .kicker::before { content: ''; width: 42px; height: 1px; background: currentColor; opacity: .7; }
+  .logo {
+    font-family: var(--font-story);
+    font-size: clamp(44px, 10.5vw, 104px);
+    line-height: .88; letter-spacing: .04em;
+    text-shadow: 0 12px 44px rgba(0,0,0,.55);
+  }
+  .logo small {
+    display: block; font-size: clamp(13px, 2.4vw, 22px);
+    letter-spacing: .46em; text-transform: uppercase;
+    color: var(--pink); margin-top: 14px; font-family: 'Trebuchet MS', sans-serif;
+  }
+  .tagline { margin-top: 18px; max-width: 46ch; font-size: clamp(13px, 1.6vw, 15.5px); line-height: 1.65; color: #dbe3ef; }
+
+  /* ── действия ────────────────────────────────────────────────────── */
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .btn {
+    appearance: none; border: 0; cursor: pointer; text-decoration: none;
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 15px 28px; border-radius: 999px;
+    font: 700 15px/1 'Trebuchet MS', sans-serif; letter-spacing: .02em;
+    transition: transform .18s ease, box-shadow .18s ease, background .18s ease;
+  }
+  .btn--play {
+    background: linear-gradient(150deg, #ff9dbb, var(--pink-deep)); color: #2a0713;
+    box-shadow: 0 14px 34px rgba(230,66,124,.38);
+  }
+  .btn--play:hover { transform: translateY(-2px); box-shadow: 0 18px 42px rgba(230,66,124,.5); }
+  .btn--ghost {
+    background: rgba(255,255,255,.07); color: #eef3fb;
+    border: 1px solid rgba(255,255,255,.26); backdrop-filter: blur(8px);
+  }
+  .btn--ghost:hover { background: rgba(255,255,255,.14); transform: translateY(-2px); }
+  .btn[disabled] { opacity: .55; cursor: default; transform: none; }
+
+  .boot { display: flex; align-items: center; gap: 12px; font-size: 12px; color: #9fb0c9; min-height: 18px; }
+  .boot__bar { width: 132px; height: 3px; border-radius: 3px; background: rgba(255,255,255,.16); overflow: hidden; }
+  .boot__bar i { display: block; height: 100%; width: 6%; background: linear-gradient(90deg, var(--teal), var(--pink)); transition: width .3s ease; }
+
+  /* ── карточки каста ──────────────────────────────────────────────── */
+  .cast { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .cast figure { margin: 0; display: grid; justify-items: center; gap: 5px; }
+  .cast img {
+    width: clamp(44px, 5.4vw, 62px); height: clamp(44px, 5.4vw, 62px);
+    border-radius: 50%; object-fit: cover; display: block;
+    border: 2px solid rgba(255,255,255,.75);
+    box-shadow: 0 8px 22px rgba(0,0,0,.5);
+    transition: transform .2s ease;
+  }
+  .cast figure:hover img { transform: translateY(-4px) scale(1.06); }
+  /* Имена подписываем всегда: на телефоне наведения нет, и подсказка
+     на кружке превращалась в кашу поверх лица. */
+  .cast figcaption {
+    font-size: 10px; letter-spacing: .03em; color: #a9b8cd;
+    white-space: nowrap; max-width: 72px; overflow: hidden; text-overflow: ellipsis;
+  }
+  .cast figure:hover figcaption { color: #fff; }
+
+  /* ── нижняя полоса фактов ────────────────────────────────────────── */
+  .facts {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 1px; background: rgba(255,255,255,.12);
+    border: 1px solid rgba(255,255,255,.12); border-radius: 16px; overflow: hidden;
+    backdrop-filter: blur(10px);
+  }
+  .fact { background: rgba(11,15,25,.62); padding: 16px 18px; }
+  .fact b { display: block; font-size: 12px; letter-spacing: .2em; text-transform: uppercase; color: var(--teal); margin-bottom: 6px; }
+  .fact span { font-size: 13px; color: #cfdaea; line-height: 1.5; }
+
+  .foot {
+    width: min(1120px, 92vw); margin: 0 auto;
+    padding: 22px 0 34px; font-size: 11.5px; color: #6d80a0; line-height: 1.7;
+    display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: space-between;
+  }
+  .foot a { color: #ffb3c8; }
+
+  /* «заставка» в момент перехода */
+  .curtain {
+    position: fixed; inset: 0; background: #05070d; z-index: 50;
+    opacity: 0; pointer-events: none; transition: opacity .45s ease;
+  }
+  .curtain.on { opacity: 1; pointer-events: auto; }
+  @media (prefers-reduced-motion: reduce) {
+    .hero__art { animation: none; }
+    .btn, .cast img { transition: none; }
+  }
 </style>
 </head>
 <body>
-  <div class="wrap">
-    <div class="logo">REBOUND</div>
-    <div class="sub">of the heart</div>
-    <div>Готовим 3D-игру…</div>
-    <div class="bar"><i id="bar"></i></div>
-    <div class="status" id="status">очищаем старый кэш</div>
-    <button class="btn" id="go" type="button">Открыть игру</button>
-    <a class="btn ghost" id="fresh" href="./rebound/?fresh=1">Принудительно обновить</a>
-    <div class="foot">Фан-игра по вебтуну octo_pie_ &amp; pokuyaki.<br>Неофициальный некоммерческий проект.</div>
-  </div>
+  <main class="hero">
+    <div class="hero__art"></div>
+    <div class="hero__veil"></div>
+    <div class="hero__inner">
+      <div class="lockup">
+        <div class="kicker">3D fan game · глава первая</div>
+        <h1 class="logo">REBOUND<small>of the heart</small></h1>
+        <p class="tagline">
+          Восемь минут до звонка, камера в рюкзаке и ни одной идеи.
+          Школа Northside, двор, город — и четырнадцать человек, у каждого свой кадр.
+        </p>
+      </div>
+
+      <div class="actions">
+        <a class="btn btn--play" id="go" href="./rebound/?fresh=1">Играть</a>
+        <button class="btn btn--ghost" id="cont" type="button">Продолжить</button>
+        <button class="btn btn--ghost" id="restart" type="button">Начать заново</button>
+      </div>
+
+      <div class="boot">
+        <div class="boot__bar"><i id="bar"></i></div>
+        <span id="status">проверяем кэш</span>
+      </div>
+
+      <div class="cast" id="cast" aria-label="Персонажи"></div>
+
+      <div class="facts">
+        <div class="fact"><b>Управление</b><span>WASD — ходьба, мышь — камера, E — действие, Shift — бег, P — фото</span></div>
+        <div class="fact"><b>Что внутри</b><span>Три главы, свободная прогулка, баскетбол, фотоохота и удочка</span></div>
+        <div class="fact"><b>Каст</b><span>14 персонажей на живых мешах MakeHuman</span></div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <span>Фан-игра по вебтуну <a href="https://www.webtoons.com/" rel="noopener">octo_pie_ &amp; pokuyaki</a>. Неофициальный некоммерческий проект.</span>
+    <span>3D: three.js · без установки, всё в браузере</span>
+  </footer>
+
+  <div class="curtain" id="curtain"></div>
+
   <script>
     (function () {
       var bar = document.getElementById('bar');
       var status = document.getElementById('status');
       var go = document.getElementById('go');
-      var target = './rebound/?v=' + Date.now().toString(36);
+      var cont = document.getElementById('cont');
+      var restart = document.getElementById('restart');
+      var curtain = document.getElementById('curtain');
+      var SAVE_KEY = 'rebound.save.v1';
 
       function set(p, text) {
         bar.style.width = p + '%';
         if (text) status.textContent = text;
+      }
+
+      // карточки каста: те же, что игрок увидит в игре
+      var CAST = [
+        ['player', 'Kai Han'], ['noah', 'Noah Collins'], ['chips', 'Chips Jackson'],
+        ['mimi', 'Mimi Rose'], ['van', 'Van Morozov'], ['dawn', 'Dawn Miller'],
+        ['kali', 'Kali'], ['msjackson', 'Ms. Jackson']
+      ];
+      var castBox = document.getElementById('cast');
+      CAST.forEach(function (c) {
+        var fig = document.createElement('figure');
+        var img = document.createElement('img');
+        img.src = './rebound/assets/cast/' + c[0] + '.jpg';
+        img.alt = c[1];
+        img.loading = 'lazy';
+        var cap = document.createElement('figcaption');
+        cap.textContent = c[1];
+        fig.appendChild(img);
+        fig.appendChild(cap);
+        castBox.appendChild(fig);
+      });
+
+      // есть сохранение — предлагаем продолжить, а не начинать с нуля
+      var hasSave = false;
+      try { hasSave = !!localStorage.getItem(SAVE_KEY); } catch (e) { hasSave = false; }
+      if (hasSave) {
+        cont.removeAttribute('disabled');
+        go.textContent = 'Продолжить игру';
+      } else {
+        cont.setAttribute('disabled', 'disabled');
+        cont.title = 'Сохранения пока нет';
+      }
+
+      function launch(query) {
+        curtain.classList.add('on');
+        clean().then(function () {
+          location.replace('./rebound/' + query + 'v=' + Date.now().toString(36));
+        });
       }
 
       async function clean() {
@@ -65,11 +255,19 @@
         set(100, 'запускаем');
       }
 
-      go.addEventListener('click', function () { location.replace(target); });
-
-      clean().then(function () {
-        setTimeout(function () { location.replace(target); }, 320);
+      go.addEventListener('click', function (e) {
+        e.preventDefault();
+        launch(hasSave ? '?' : '?fresh=1&');
       });
+      cont.addEventListener('click', function () { if (hasSave) launch('?'); });
+      restart.addEventListener('click', function () {
+        try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ }
+        launch('?fresh=1&');
+      });
+
+      // старый кэш чистим сразу, но игру не запускаем без согласия игрока
+      set(20, 'проверяем кэш');
+      clean().then(function () { set(100, 'готово · нажмите «Играть»'); });
     })();
   </script>
 </body>

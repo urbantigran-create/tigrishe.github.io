@@ -120,6 +120,12 @@ const distance = () => {
 };
 
 // ── 1. dragging orbits the camera around the character ────────────────────
+// глава начинается с катсценки; ставим обычную орбиту на место, иначе в
+// измерение попадёт прыжок камеры из катсцены в follow
+game.rig.follow();
+game.rig.yaw = 0;
+game.rig.pitch = 0.16;
+game.rig.setFollow(new THREE.Vector3(playerPos().x, playerPos().y + 1.32, playerPos().z), true);
 settle(60);
 const a0 = azimuth();
 const d0 = distance();
@@ -219,6 +225,38 @@ check('orbit stays a sphere down to the floor stop', spreadDown < 0.35, `radius 
   const c = rig.camera.position;
   check('a wall between pivot and camera keeps the camera on our side', c.x < 0.9, `x=${c.x.toFixed(2)}`);
   check('boom still leaves room around the character', c.length() > 0.5, `${c.length().toFixed(2)} m`);
+}
+
+// ── 8. камера не переворачивается, когда смотрит почти вертикально ────────
+{
+  const { CameraRig } = await import('../src/systems/camera');
+  const rig = new CameraRig(1.6);
+  rig.minY = -50;
+  rig.dist = rig.targetDist = 4.4;
+  const look = new THREE.Vector3(0, 1.3, 0);
+  rig.setFollow(look, true);
+  // рабочий диапазон камеры: от нижнего упора до почти вертикали (57°) —
+  // здесь кадр обязан оставаться ровным на всём проезде
+  let prevUp = new THREE.Vector3(0, 1, 0).applyQuaternion(rig.camera.quaternion);
+  let maxJump = 0;
+  for (const a of [0.1, 0.3, 0.5, 0.7, 0.85, 1.0]) {
+    rig.mode = 'cutscene';
+    // a — угол над горизонтом: 0.1 рад почти вровень, 1.0 рад почти сверху
+    rig.cutTo(new THREE.Vector3(4.4 * Math.cos(a), 1.3 + 4.4 * Math.sin(a), 0.06), look, true);
+    for (let i = 0; i < 30; i++) rig.update(1 / 60, look, 0);
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(rig.camera.quaternion);
+    maxJump = Math.max(maxJump, up.angleTo(prevUp));
+    prevUp = up;
+  }
+  check('camera rolls smoothly through its whole range', maxJump < 0.35, `max roll jump ${maxJump.toFixed(2)} rad`);
+  check('frame stays upright near the top of the range', prevUp.y > 0.25, `up.y=${prevUp.y.toFixed(2)}`);
+  // камера в самой цели: lookAt не должен давать NaN
+  rig.cutTo(new THREE.Vector3(0, 1.3, 0), look);
+  for (let i = 0; i < 10; i++) rig.update(1 / 60, look, 0);
+  const c = rig.camera.position;
+  check('camera inside the target does not produce NaN', Number.isFinite(c.x) && Number.isFinite(c.y) && Number.isFinite(c.z), `${c.x.toFixed(2)},${c.y.toFixed(2)}`);
+  const q = rig.camera.quaternion;
+  check('camera orientation stays valid', Number.isFinite(q.x) && Number.isFinite(q.w), `q=${q.x.toFixed(2)},${q.w.toFixed(2)}`);
 }
 
 console.log(`\nCAMERA PROBE ${failed === 0 ? 'OK' : 'FAILED'} — ${ok} ok, ${failed} failed`);
