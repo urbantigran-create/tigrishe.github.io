@@ -15,6 +15,8 @@ export class Input {
 
   private pressed = new Set<ActionName>();
   private pointerLook = new Map<number, { x: number; y: number }>();
+  /** id указателей, у которых реально была нажата кнопка мыши. */
+  private mouseHeld = new Set<number>();
   private stickPointer: number | null = null;
   private stickOrigin = new THREE.Vector2();
   private stickVec = new THREE.Vector2();
@@ -148,7 +150,10 @@ export class Input {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       const target = e.target as HTMLElement | null;
       if (target?.closest?.('button, input, select, textarea, .screen, .dialogue, .joystick, .btn')) return;
-      if (e.pointerType === 'mouse') this.dragging = true;
+      if (e.pointerType === 'mouse') {
+        this.dragging = true;
+        if (e.buttons & 1 || e.button === 0) this.mouseHeld.add(e.pointerId);
+      }
       this.pointerLook.set(e.pointerId, { x: e.clientX, y: e.clientY });
       try { (e.currentTarget as HTMLElement | null)?.setPointerCapture?.(e.pointerId); } catch { /* capture is a nicety */ }
     };
@@ -168,6 +173,15 @@ export class Input {
       }
       const prev = this.pointerLook.get(e.pointerId);
       if (!prev) return;
+      // Мышь без нажатой кнопки = отпустили вне окна и pointerup потерялся.
+      // Без этой проверки камера продолжала вращаться от простого движения
+      // мыши («сама крутится»).
+      if (e.pointerType === 'mouse' && e.buttons === 0 && this.mouseHeld.has(e.pointerId)) {
+        this.pointerLook.delete(e.pointerId);
+        this.mouseHeld.delete(e.pointerId);
+        this.dragging = false;
+        return;
+      }
       const dx = e.clientX - prev.x;
       const dy = e.clientY - prev.y;
       prev.x = e.clientX; prev.y = e.clientY;
@@ -179,13 +193,22 @@ export class Input {
       if (!this.enabled) return;
       this.zoomDelta += Math.sign(e.deltaY);
     }, { passive: true });
+    const endPointerAll = () => {
+      this.dragging = false;
+      this.pointerLook.clear();
+      this.mouseHeld.clear();
+      if (this.stickPointer !== null) this.releaseStick();
+    };
     const endPointer = (e: PointerEvent) => {
       this.dragging = false;
       this.pointerLook.delete(e.pointerId);
+      this.mouseHeld.delete(e.pointerId);
       if (this.stickPointer === e.pointerId) this.releaseStick();
     };
     window.addEventListener('pointerup', endPointer);
     window.addEventListener('pointercancel', endPointer);
+    window.addEventListener('blur', endPointerAll);
+    window.addEventListener('lostpointercapture', endPointer);
   }
 
   attachStick(zone: HTMLElement, knob: HTMLElement) {

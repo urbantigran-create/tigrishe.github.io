@@ -95,13 +95,19 @@ check('после отпускания бег снят', input.run === false);
 
 // ── мышь ──────────────────────────────────────────────────────────────────
 const canvas = win.document.getElementById('c')!;
-canvas.dispatchEvent(new win.PointerEvent('pointerdown', { pointerId: 1, pointerType: 'mouse', clientX: 100, clientY: 100, bubbles: true }));
-win.dispatchEvent(new win.PointerEvent('pointermove', { pointerId: 1, pointerType: 'mouse', clientX: 160, clientY: 100, bubbles: true }));
+canvas.dispatchEvent(new win.PointerEvent('pointerdown', { pointerId: 1, pointerType: 'mouse', clientX: 100, clientY: 100, buttons: 1, bubbles: true }));
+win.dispatchEvent(new win.PointerEvent('pointermove', { pointerId: 1, pointerType: 'mouse', clientX: 160, clientY: 100, buttons: 1, bubbles: true }));
 const look = input.consumeLook(new (await import('three')).Vector2());
 check('перетаскивание мышью поворачивает камеру', Math.abs(look.x) > 0.1, `look.x=${look.x.toFixed(3)}`);
 check('по вертикали без движения — ноль', Math.abs(look.y) < 1e-6);
 win.dispatchEvent(new win.PointerEvent('pointerup', { pointerId: 1, pointerType: 'mouse', bubbles: true }));
 check('после pointerup камера больше не крутится', Math.abs(input.consumeLook(new (await import('three')).Vector2()).x) < 1e-6);
+
+// потерянный pointerup: кнопка не нажата, а запись о драге осталась
+canvas.dispatchEvent(new win.PointerEvent('pointerdown', { pointerId: 2, pointerType: 'mouse', clientX: 100, clientY: 100, buttons: 1, bubbles: true }));
+win.dispatchEvent(new win.PointerEvent('pointermove', { pointerId: 2, pointerType: 'mouse', clientX: 40, clientY: 100, buttons: 0, bubbles: true }));
+check('мышь без нажатой кнопки не крутит камеру', Math.abs(input.consumeLook(new (await import('three')).Vector2()).x) < 1e-6);
+check('драг сбрасывается сам', input.dragging === false);
 
 // ── геймпад ───────────────────────────────────────────────────────────────
 input.update();

@@ -3,6 +3,10 @@ import type { Input } from '../core/input';
 import type { Collider } from '../world/world';
 
 const CAM_BOOM_STEPS = 14;
+/** На сколько точка вращения выше фокуса (фокус — грудь персонажа). */
+const PIVOT_LIFT = 0.55;
+/** Минимальная доля бума: ближе подпускать нельзя, иначе камера в голове. */
+const BOOM_MIN = 0.18;
 
 export type CameraMode = 'follow' | 'fixed' | 'photo' | 'cutscene';
 
@@ -55,9 +59,7 @@ export class CameraRig {
     this.lookHold = 2.5;
     this.yaw -= look.x * this.sensitivity;
     this.pitch += look.y * this.sensitivity;
-    const min = this.mode === 'photo' ? -0.85 : -0.62;
-    const max = this.mode === 'photo' ? 1.05 : 1.0;
-    this.pitch = Math.max(min, Math.min(max, this.pitch));
+    this.clampPitch();
     // keep the angle bounded: an ever-growing float drifts after minutes of play
     const TAU = Math.PI * 2;
     this.yaw = ((this.yaw + Math.PI) % TAU + TAU) % TAU - Math.PI;
@@ -74,16 +76,44 @@ export class CameraRig {
   setFollow(focus: THREE.Vector3, instant = false) {
     this.followFocus.copy(focus);
     if (instant) {
-      const off = this.offset();
-      this.pos.copy(focus).add(off);
+      this.pos.copy(this.pivot()).add(this.offset());
       this.camera.position.copy(this.pos);
-      this.camera.lookAt(focus);
+      this.camera.lookAt(focus.x, focus.y + 0.25, focus.z);
     }
   }
 
+  /** Точка вращения: чуть выше головы персонажа. */
+  private pivot(out = new THREE.Vector3()) {
+    return out.copy(this.followFocus).setY(this.followFocus.y + PIVOT_LIFT);
+  }
+
+  /**
+   * Смещение камеры от точки вращения — честная сфера. Раньше сверху
+   * добавлялось постоянное +0.85, из-за чего орбита была не сферой, а
+   * сплющенной: при драге по вертикали персонаж уезжал из кадра, а «угол»
+   * не соответствовал картинке.
+   */
   private offset(out = new THREE.Vector3()) {
     const cp = Math.cos(this.pitch);
-    return out.set(Math.sin(this.yaw) * cp * this.dist, Math.sin(this.pitch) * this.dist + 0.85, Math.cos(this.yaw) * cp * this.dist);
+    return out.set(Math.sin(this.yaw) * cp * this.dist, Math.sin(this.pitch) * this.dist, Math.cos(this.yaw) * cp * this.dist);
+  }
+
+  /**
+   * Пределы наклона. Раньше вместо этого прижималась готовой позиции Y
+   * (desired.y = minY), и нижняя половина орбиты превращалась в скольжение по
+   * полу: угол менялся, камера по высоте стояла, персонаж полз по экрану.
+   * Правильно — упереться в пол углом и дальше не пускать.
+   */
+  private clampPitch() {
+    if (this.mode === 'photo') {
+      this.pitch = Math.max(-0.85, Math.min(1.05, this.pitch));
+      return;
+    }
+    const pivotY = this.followFocus.y + PIVOT_LIFT;
+    const reach = Math.max(0.8, Math.min(this.dist, this.targetDist));
+    const sinMin = (this.minY - pivotY) / reach;
+    const floorPitch = Math.asin(Math.max(-0.995, Math.min(0.995, sinMin)));
+    this.pitch = Math.max(floorPitch, Math.min(1.0, this.pitch));
   }
 
   update(dt: number, focus: THREE.Vector3, moving: number) {
@@ -91,21 +121,19 @@ export class CameraRig {
     this.dist += (this.targetDist - this.dist) * Math.min(1, dt * 4);
     if (this.mode === 'follow') {
       this.followFocus.lerp(focus, Math.min(1, dt * 10));
-      const off = this.offset();
-      const focusPos = this.followFocus.clone();
-      const desired = focusPos.clone().add(off);
-      // only the floor limits how low the camera can swing — an old -0.4 clamp
-      // killed the whole upward part of the orbit
-      if (desired.y < this.minY) desired.y = this.minY;
-      // The boom only ever gets *shortened* by geometry, never pushed sideways:
-      // that keeps the camera orbiting the character instead of sliding off it.
-      const pivot = focusPos.clone();
-      pivot.y += 0.95;
+      // угол уже ограничен полом (clampPitch), поэтому позицию не поджимаем:
+      // иначе сфера превращается в скольжение вдоль пола
+      this.clampPitch();
+      const pivot = this.pivot();
+      const desired = pivot.clone().add(this.offset());
+      // Бум укорачивается геометрией и только он: идём от точки вращения
+      // наружу и останавливаемся на первой же преграде. Раньше шаг шёл
+      // снаружи внутрь и принимал дальнюю свободную точку — за стеной дома
+      // это давало камеру по ту сторону стены, то есть взгляд «сквозь дом».
       let t = 1;
-      for (let i = CAM_BOOM_STEPS; i >= 1; i--) {
+      for (let i = 1; i <= CAM_BOOM_STEPS; i++) {
         const probe = pivot.clone().lerp(desired, i / CAM_BOOM_STEPS);
-        if (!this.boomBlocked(probe)) { t = i / CAM_BOOM_STEPS; break; }
-        t = 0.14;
+        if (this.boomBlocked(probe)) { t = Math.max(BOOM_MIN, (i - 1) / CAM_BOOM_STEPS); break; }
       }
       const goal = pivot.clone().lerp(desired, t);
       if (goal.y < this.minY) goal.y = this.minY;

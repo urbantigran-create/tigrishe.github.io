@@ -162,9 +162,10 @@ settle(20);
 check('pitch is clamped looking up', game.rig.pitch <= 1.001, game.rig.pitch.toFixed(2));
 game.rig.applyLook(new THREE.Vector2(0, -40));
 settle(20);
-check('pitch is clamped looking down', game.rig.pitch >= -0.621, game.rig.pitch.toFixed(2));
-// the orbit has to be able to look *up* at the character, not only down
-check('camera can swing below the eye line', game.rig.pitch < -0.3, game.rig.pitch.toFixed(2));
+check('pitch is clamped looking down', game.rig.pitch >= -0.63, game.rig.pitch.toFixed(2));
+// нижний предел теперь задаёт пол: камера упирается в него углом, а не
+// сползает вдоль пола, поэтому угол «снизу» есть, но небольшой
+check('camera can swing below the eye line', game.rig.pitch < -0.2, game.rig.pitch.toFixed(2));
 
 // ── 5. player look wins over a scripted cut, and yaw stays bounded ─────────
 game.rig.follow();
@@ -178,6 +179,47 @@ game.rig.applyLook(new THREE.Vector2(200, 0));
 check('yaw is wrapped into [-PI, PI]', Math.abs(game.rig.yaw) <= Math.PI + 0.001, game.rig.yaw.toFixed(2));
 void yawBefore;
 check('camera stays above the floor', cam().y > playerPos().y + 0.2, `y=${cam().y.toFixed(2)}`);
+
+// ── 6. нижняя половина орбиты — дуга, а не скольжение по полу ────────────
+game.rig.follow();
+game.rig.setTargetDistance(4.4);
+settle(60);
+const radius = () => {
+  const c = cam();
+  const p = playerPos();
+  const px = p.x;
+  const py = p.y + 1.32 + 0.55;
+  const pz = p.z;
+  return Math.hypot(c.x - px, c.y - py, c.z - pz);
+};
+const groundY = playerPos().y + 0.55;
+const radiiDown: number[] = [];
+let lowest = Infinity;
+for (let i = 0; i < 12; i++) {
+  game.rig.applyLook(new THREE.Vector2(0, -0.25));
+  settle(12);
+  radiiDown.push(radius());
+  lowest = Math.min(lowest, cam().y);
+}
+check('camera stops at the floor instead of sliding along it', lowest >= groundY - 0.03, `y=${lowest.toFixed(2)} ≥ ${groundY.toFixed(2)}`);
+const spreadDown = Math.max(...radiiDown.slice(2)) - Math.min(...radiiDown.slice(2));
+check('orbit stays a sphere down to the floor stop', spreadDown < 0.35, `radius spread ${spreadDown.toFixed(2)} m`);
+
+// ── 7. стена между точкой вращения и камерой не пропускает взгляд сквозь ──
+{
+  const { CameraRig } = await import('../src/systems/camera');
+  const rig = new CameraRig(1.6);
+  rig.colliders = [{ kind: 'box', x1: 0.6, x2: 4, z1: -2, z2: 2, h: 6 } as never];
+  rig.yaw = Math.PI / 2; // камера уходит вбок, как раз за стену
+  rig.pitch = 0;
+  rig.dist = rig.targetDist = 4.4;
+  rig.minY = -10;
+  rig.setFollow(new THREE.Vector3(0, 1.32, 0), true);
+  for (let i = 0; i < 60; i++) rig.update(1 / 60, new THREE.Vector3(0, 1.32, 0), 0);
+  const c = rig.camera.position;
+  check('a wall between pivot and camera keeps the camera on our side', c.x < 0.9, `x=${c.x.toFixed(2)}`);
+  check('boom still leaves room around the character', c.length() > 0.5, `${c.length().toFixed(2)} m`);
+}
 
 console.log(`\nCAMERA PROBE ${failed === 0 ? 'OK' : 'FAILED'} — ${ok} ok, ${failed} failed`);
 if (failed > 0) process.exitCode = 1;

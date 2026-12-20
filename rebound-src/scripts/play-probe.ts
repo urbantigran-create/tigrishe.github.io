@@ -165,8 +165,10 @@ else fail(`avatar does not move with WASD (moved ${moved.toFixed(2)} m)`);
 
 // ── camera look via mouse drag
 const yaw0 = game.rig.yaw;
-canvas.dispatchEvent(Object.assign(new window.MouseEvent('pointerdown', { clientX: 600, clientY: 300, bubbles: true }), { pointerId: 1, pointerType: 'mouse' }) as unknown as Event);
-window.dispatchEvent(Object.assign(new window.MouseEvent('pointermove', { clientX: 760, clientY: 300, bubbles: true }), { pointerId: 1, pointerType: 'mouse' }) as unknown as Event);
+// настоящий драг всегда идёт с нажатой кнопкой (buttons: 1) — синтетика
+// обязана это повторять, иначе проверяется не то поведение, что у игрока
+canvas.dispatchEvent(Object.assign(new window.MouseEvent('pointerdown', { clientX: 600, clientY: 300, bubbles: true, buttons: 1 }), { pointerId: 1, pointerType: 'mouse' }) as unknown as Event);
+window.dispatchEvent(Object.assign(new window.MouseEvent('pointermove', { clientX: 760, clientY: 300, bubbles: true, buttons: 1 }), { pointerId: 1, pointerType: 'mouse' }) as unknown as Event);
 frames(2);
 const lookDelta = Math.abs(game.rig.yaw - yaw0);
 if (lookDelta > 0.05) ok(`mouse drag turns the camera (${lookDelta.toFixed(2)} rad)`);
