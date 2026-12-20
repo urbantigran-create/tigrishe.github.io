@@ -36,7 +36,8 @@
     "budget": "tsx scripts/frame-budget.ts",
     "i18n": "tsx scripts/i18n-audit.ts",
     "content": "tsx scripts/content-audit.ts",
-    "save:probe": "tsx scripts/save-probe.ts"
+    "save:probe": "tsx scripts/save-probe.ts",
+    "assets:ingest": "node scripts/ingest-assets.mjs"
   },
   "dependencies": {
     "three": "0.187.0"

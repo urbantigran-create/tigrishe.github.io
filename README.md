@@ -38,6 +38,7 @@ npm run verify -- --fast  # то же без play-probe и пересборки
 | `npx tsx scripts/cast-audit.ts` | треугольники/кости/draw по каждому из 14 персонажей и наличие деталей канона |
 | `npm run content` | диалоги: переходы, недостижимые сцены, языки, покрытие озвучки, длина строк |
 | `npm run save:probe` | сохранения: старый формат, мусор, переполнение хранилища |
+| `npm run assets:ingest -- ../rebound-assets` | разложить шрифты/звук/HDRI из отдельного склада по `public/assets` и дописать CREDITS (`--dry-run` — только план) |
 | `npx tsx scripts/render-character.ts --ids noah,kai --views 180,40,0 --out /tmp/cast.png` | линейка персонажей в PNG (софтверный растеризатор настоящих мешей) |
 
 Всё это же прогоняется в CI (`.github/workflows/verify.yml`) на каждый PR. Подробности и числа —
