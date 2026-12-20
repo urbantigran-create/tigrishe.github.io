@@ -187,6 +187,28 @@ try {
   fail('free roam schedule threw: ' + (e as Error).message);
 }
 
+// ── побочные задания: принятие, событие, сдача ──
+try {
+  const internals = game as unknown as {
+    quests: { accept(id: string): boolean; status(id: string): string };
+    questEvent(ev: unknown): void;
+    claimQuest(id: string): void;
+  };
+  const accepted = internals.quests.accept('q_chips_warmup');
+  internals.questEvent({ kind: 'basket', made: 3 });
+  const ready = internals.quests.status('q_chips_warmup') === 'ready';
+  internals.claimQuest('q_chips_warmup');
+  const done = internals.quests.status('q_chips_warmup') === 'done';
+  // доверие в прогоне уже на максимуме (100), поэтому награду проверяем по
+  // достижению — оно выдаётся тем же вызовом claimQuest
+  const saved = game.save.progress.quests.q_chips_warmup?.status === 'done';
+  const ach = game.save.progress.achievements.includes('quest_first');
+  if (accepted && ready && done && saved && ach) ok('side quest: accept → ready → claim (save, reward)');
+  else fail(`side quest chain broke: accepted=${accepted} ready=${ready} done=${done} saved=${saved} ach=${ach}`);
+} catch (e) {
+  fail('side quest threw: ' + (e as Error).message);
+}
+
 const p = game.save.progress;
 console.log('  progress:', JSON.stringify({
   ch1: !!p.flags.ch1_done, ch2: !!p.flags.ch2_done, ch3: !!p.flags.ch3_done, ch4: !!p.flags.ch4_done,

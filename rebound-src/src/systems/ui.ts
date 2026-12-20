@@ -15,6 +15,7 @@ export interface MenuData {
   notes: { title: string; desc: string }[];
   people: { name: string; role: string; desc: string; bond?: number }[];
   achievements: { title: string; desc: string; unlocked: boolean }[];
+  quests: { title: string; blurb: string; status: string; steps: { text: string; done: number; need: number }[] }[];
   installed: boolean;
   canContinue: boolean;
 }
@@ -693,6 +694,18 @@ export class UI {
           e.innerHTML = `<div class="ehead">${p.name} · ${p.role}</div><div>${p.desc}</div>`;
           body.appendChild(e);
         });
+      } else if (name === 'quests') {
+        if (!d.quests.length) body.innerHTML = `<div class=\"empty-note\">${t('ui.quests_empty')}</div>`;
+        d.quests.forEach((q) => {
+          const e = el('div', 'entry');
+          const mark = q.status === 'done' ? '✓' : q.status === 'ready' ? '●' : '○';
+          const steps = q.steps
+            .map((st) => `<div class="estep">${st.done >= st.need ? '✓' : '·'} ${st.text}${st.need > 1 ? ` (${Math.min(st.done, st.need)}/${st.need})` : ''}</div>`)
+            .join('');
+          e.style.opacity = q.status === 'done' ? '.65' : '1';
+          e.innerHTML = `<div class="ehead">${mark} ${q.title}</div><div class="edesc">${q.blurb}</div>${steps}`;
+          body.appendChild(e);
+        });
       } else if (name === 'stats') {
         const st = d.progress.stats;
         const rows: [string, string][] = [
@@ -717,7 +730,7 @@ export class UI {
       }
     };
     const items: [string, string][] = [
-      ['notes', t('ui.notes_tab')], ['people', t('ui.people_tab')],
+      ['quests', t('ui.quests_tab')], ['notes', t('ui.notes_tab')], ['people', t('ui.people_tab')],
       ['stats', t('ui.stats_tab')], ['ach', t('ui.achievements_tab')],
     ];
     items.forEach(([id, label]) => {

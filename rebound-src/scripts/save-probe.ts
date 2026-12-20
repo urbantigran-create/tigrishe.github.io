@@ -109,6 +109,31 @@ check('в заметках остались только строки', wild.pro
 check('битые фото отброшены', wild.progress.photos.length === 1);
 check('статистика домержена', wild.progress.stats.shots === 3 && wild.progress.stats.photos === 0);
 
+// 4a. задания: мусор в сохранении не ломает журнал
+store.clear();
+save.clearSave();
+store.setItem(KEY, JSON.stringify({
+  version: 1,
+  settings: {},
+  progress: {
+    chapter: 1,
+    quests: {
+      q_chips_warmup: { status: 'active', steps: [2, -5, 'x'] },
+      'bad id!': { status: 'active', steps: [1] },
+      q_mimi_film: { status: 'finished', steps: [1] },
+      q_van_proof: 'нет',
+    },
+  },
+}));
+const qs = save.loadSave()!;
+check('задание с валидным id сохранено', qs.progress.quests.q_chips_warmup?.status === 'active');
+check('шаги зажаты в целые неотрицательные',
+  JSON.stringify(qs.progress.quests.q_chips_warmup?.steps) === '[2,0,0]',
+  JSON.stringify(qs.progress.quests.q_chips_warmup?.steps));
+check('мусорный id задания отброшен', !('bad id!' in qs.progress.quests));
+check('неизвестный статус отброшен', !('q_mimi_film' in qs.progress.quests));
+check('строка вместо задания отброшена', !('q_van_proof' in qs.progress.quests));
+
 // 4b. доступность: только три ступени текста и явный флаг движения
 store.clear();
 save.clearSave();

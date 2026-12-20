@@ -20,6 +20,8 @@ import { setLang, t, ls, type LString } from './core/i18n';
 import { runChapter, type ChapterHost, type Area, type NpcConfig } from './story/chapters';
 import { CITY, ROOMS } from './world/city';
 import { downloadAlbum } from './systems/album';
+import { QuestLog, type QuestEvent } from './systems/quest-log';
+import { questById, questFor } from './story/quests';
 import { STEP_SECONDS, canMove, nextSpot } from './world/schedule';
 import { CHAPTERS, EPILOGUES, NOTES, ACHIEVEMENTS, PEOPLE } from './story/types';
 import * as T from './world/textures';
@@ -88,6 +90,7 @@ export class Game {
 
   constructor() {
     this.save = loadSave() ?? freshSave();
+    this.quests = new QuestLog(this.save.progress.quests);
     setLang(this.save.settings.lang);
 
     this.renderer = createRenderer({
@@ -195,6 +198,7 @@ export class Game {
         if (score >= 90) this.unlock('perfect_shot');
         if (p.photos.length >= 8) this.unlock('gallery_8');
         this.persist();
+        this.questEvent({ kind: 'photo', target: subject, score });
       },
     }, (v) => { this.playerChar.group.visible = v; });
 
@@ -219,6 +223,7 @@ export class Game {
         this.save.progress.stats.made += res.made;
         if (res.made >= 3) this.unlock('hoop_3');
         this.persist();
+        if (res.made > 0) this.questEvent({ kind: 'basket', made: res.made });
       },
     });
 
@@ -492,6 +497,15 @@ export class Game {
       achievements: ACHIEVEMENTS.map((a) => ({
         title: ls(a.title), desc: ls(a.desc), unlocked: p.achievements.includes(a.id),
       })),
+      quests: this.quests.view().map((qv) => {
+        const def = questById(qv.id);
+        return {
+          title: def ? ls(def.title) : qv.id,
+          blurb: def ? ls(def.blurb) : '',
+          status: qv.status,
+          steps: qv.steps.map((st) => ({ text: ls(st.text), done: st.done, need: st.need })),
+        };
+      }),
       installed: window.matchMedia('(display-mode: standalone)').matches,
       canContinue: p.chapter > 0 || p.finished || Boolean(p.flags.ch1_done) || p.stats.playSeconds > 30,
     };
@@ -892,9 +906,10 @@ export class Game {
         this.ui.toast(`📖 ${ls(n.title)}`, 3000);
         this.audio.chime();
       }
-      this.ui.setJournalBadge(1);
+      this.ui.setJournalBadge(this.quests.active().length + 1);
       if (p.notes.length >= NOTES.length) this.unlock('all_notes');
       this.persist();
+      this.questEvent({ kind: 'note', target: id });
     }
     const mesh = this.noteMeshes.find((nm) => nm.id === id);
     if (mesh) mesh.mesh.visible = false;
@@ -957,7 +972,7 @@ export class Game {
       const d = Math.hypot(npc.char.group.position.x - this.player.pos.x, npc.char.group.position.z - this.player.pos.z);
       consider(d, `${t('ui.talk')} · ${ls(NPC_NAMES[npc.id] ?? { ru: '', en: '' })}`, () => {
         if (this.dialogue.active) return;
-        this.startAmbient(npc);
+        this.talkTo(npc);
       }, 2.6);
     }
 
@@ -982,6 +997,66 @@ export class Game {
       this.ui.hidePrompt();
       this.interactTarget = null;
     }
+  }
+
+  /**
+   * Разговор: сначала задание, потом всё остальное.
+   *
+   * Порядок важен — иначе игрок, у которого задание готово, получает
+   * «привет, как дела» вместо сдачи и не понимает, что делать дальше.
+   */
+  private talkTo(npc: Npc) {
+    if (this.dialogue.active) return;
+    const q = questFor(npc.id);
+    if (q) {
+      const st = this.quests.status(q.id);
+      if (st === 'idle') {
+        this.startAmbient(npc);
+        this.dialogue.start(q.offer, () => {
+          if (!this.quests.accept(q.id)) return;
+          this.persist();
+          this.ui.toast(`📌 ${ls(q.title)} — ${t('ui.quest_started')}`, 3600);
+          this.audio.chime();
+          this.ui.setJournalBadge(this.save.progress.notes.length + this.quests.active().length);
+        });
+        return;
+      }
+      if (st === 'ready') {
+        this.startAmbient(npc);
+        this.dialogue.start(q.done, () => this.claimQuest(q.id));
+        return;
+      }
+      if (st === 'active') {
+        this.ui.toast(`📌 ${ls(q.title)} — ${t('ui.quest_in_progress')}`, 2600);
+      }
+    }
+    this.questEvent({ kind: 'talk', target: npc.id });
+    this.startAmbient(npc);
+  }
+
+  /** Сдача задания: награда, достижение, тост. */
+  private claimQuest(id: string) {
+    const q = this.quests.claim(id);
+    if (!q) return;
+    if (q.reward.chips) this.addBond('chips', q.reward.chips);
+    if (q.reward.mimi) this.addBond('mimi', q.reward.mimi);
+    if (q.reward.achievement) this.unlock(q.reward.achievement);
+    if (this.quests.summary().done >= this.quests.summary().total) this.unlock('quest_all');
+    this.persist();
+    this.ui.toast(`✓ ${ls(q.title)} — ${t('ui.quest_done')}`, 3600);
+    this.audio.chime();
+  }
+
+  /** Прогон события по активным заданиям; готовые подсвечиваем один раз. */
+  private questEvent(ev: QuestEvent) {
+    const ready = this.quests.event(ev);
+    if (!ready.length) return;
+    this.persist();
+    for (const id of ready) {
+      const def = this.quests.active().find((a) => a.id === id);
+      if (def) this.ui.toast(`✓ ${ls(def.title)} — ${t('ui.quest_ready')}`, 3800);
+    }
+    this.audio.chime();
   }
 
   private startAmbient(npc: Npc) {
@@ -1310,6 +1385,8 @@ export class Game {
   private statsEl: HTMLElement | null = null;
   /** подсказку про геймпад показываем один раз за сессию */
   private padHintShown = false;
+  /** побочные задания: состояние живёт в сохранении */
+  private quests!: QuestLog;
   /** свободная прогулка: расписание персонажей работает только в ней */
   private freeRoam = false;
   private scheduleT = 0;

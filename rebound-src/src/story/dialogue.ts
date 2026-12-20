@@ -435,6 +435,99 @@ export const DIALOGUE: Record<string, DNode> = {
     next: null,
   },
 
+  // ══════════ SIDE QUESTS ══════════
+  quest_chips_offer: {
+    id: 'quest_chips_offer',
+    lines: [
+      { who: 'chips', text: { ru: 'У тебя камера умнее тебя. Дай ей отдохнуть — встань на площадку.', en: 'Your camera is smarter than you. Let it rest — get on the court.' }, emo: 'smug' },
+      { who: 'kai', text: { ru: 'Я снимаю, а не играю.', en: 'I shoot. I don’t play.' }, emo: 'shy' },
+      { who: 'chips', text: { ru: 'Три попадания. Не подряд, я не зверь. Просто три.', en: 'Three baskets. Not in a row, I’m not a monster. Just three.' }, emo: 'smile' },
+      { who: 'chips', text: { ru: 'И тогда я поверю, что ты не только смотреть умеешь.', en: 'And then I’ll believe you can do more than watch.' }, emo: 'soft' },
+    ],
+    next: null,
+  },
+  quest_chips_done: {
+    id: 'quest_chips_done',
+    lines: [
+      { who: 'chips', text: { ru: 'Три. Ты правда бросил три.', en: 'Three. You actually made three.' }, emo: 'surprise' },
+      { who: 'kai', text: { ru: 'Не спрашивай, сколько было попыток.', en: 'Don’t ask how many attempts.' }, emo: 'shy' },
+      { who: 'chips', text: { ru: 'Не буду. Мне нравится думать, что три.', en: 'I won’t. I like thinking it was three.' }, emo: 'laugh' },
+    ],
+    next: null,
+  },
+  quest_mimi_offer: {
+    id: 'quest_mimi_offer',
+    lines: [
+      { who: 'mimi', text: { ru: 'Газете нужны два живых кадра. Не школа, не небо — что-то, что двигалось.', en: 'The paper needs two living frames. Not the school, not the sky — something that moved.' }, emo: 'neutral' },
+      { who: 'kai', text: { ru: 'Я не знаю, что в школе двигается.', en: 'I don’t know what moves in this school.' }, emo: 'sad' },
+      { who: 'mimi', text: { ru: 'Люди, Кай. Люди двигаются. Сними двух.', en: 'People, Kai. People move. Shoot two.' }, emo: 'smile' },
+    ],
+    next: null,
+  },
+  quest_mimi_done: {
+    id: 'quest_mimi_done',
+    lines: [
+      { who: 'mimi', text: { ru: 'Вот. Вот об этом я говорила два месяца.', en: 'There. That’s what I’ve been talking about for two months.' }, emo: 'smile' },
+      { who: 'kai', text: { ru: 'Там просто люди шли мимо.', en: 'People were just walking past.' }, emo: 'neutral' },
+      { who: 'mimi', text: { ru: 'Люди всегда просто идут мимо. Пока кто-то не остановит их кадром.', en: 'People always just walk past. Until someone stops them with a frame.' }, emo: 'soft' },
+    ],
+    next: null,
+  },
+  quest_van_offer: {
+    id: 'quest_van_offer',
+    lines: [
+      { who: 'van', text: { ru: 'Хан. Все кадры, где я есть, я стою. Это неправда про меня.', en: 'Han. Every frame I’m in, I’m standing still. That’s not true about me.' }, emo: 'angry' },
+      { who: 'kai', text: { ru: 'Ты сам просил не снимать тебя в движении.', en: 'You asked me not to shoot you moving.' }, emo: 'neutral' },
+      { who: 'van', text: { ru: 'Я передумал. Сними так, чтобы было видно, что я умею. Хорошо сними. Не хуже семидесяти.', en: 'I changed my mind. Shoot it so it shows what I can do. Shoot it well. Seventy or better.' }, emo: 'smug' },
+    ],
+    next: null,
+  },
+  quest_van_done: {
+    id: 'quest_van_done',
+    lines: [
+      { who: 'van', text: { ru: 'Покажи.', en: 'Show me.' }, emo: 'neutral' },
+      { who: 'kai', text: { ru: 'Ты в воздухе. Мяч уже выше кольца.', en: 'You’re in the air. The ball is already above the rim.' }, emo: 'neutral' },
+      { who: 'van', text: { ru: '…Ладно. Это я. Впервые похоже на меня.', en: '…Fine. That’s me. First time it looks like me.' }, emo: 'soft' },
+    ],
+    next: null,
+  },
+  quest_dawn_offer: {
+    id: 'quest_dawn_offer',
+    lines: [
+      { who: 'dawn', text: { ru: 'Ван и Ноа что-то недоговаривают. Я чувствую это как сквозняк.', en: 'Van and Noah are holding something back. I feel it like a draft.' }, emo: 'smug' },
+      { who: 'kai', text: { ru: 'И что мне сделать?', en: 'And what should I do?' }, emo: 'neutral' },
+      { who: 'dawn', text: { ru: 'Поговори с обоими. Ты умеешь слушать, когда молчишь.', en: 'Talk to both of them. You’re good at listening when you’re quiet.' }, emo: 'smile' },
+    ],
+    next: null,
+  },
+  quest_dawn_done: {
+    id: 'quest_dawn_done',
+    lines: [
+      { who: 'dawn', text: { ru: 'Ну?', en: 'Well?' }, emo: 'neutral' },
+      { who: 'kai', text: { ru: 'Ван боится, что после выпуска его забудут. Ноа боится, что не забудут.', en: 'Van is afraid people will forget him after graduation. Noah is afraid they won’t.' }, emo: 'neutral' },
+      { who: 'dawn', text: { ru: '…Это хуже, чем я думала. Спасибо, что не соврал.', en: '…That’s worse than I thought. Thank you for not lying.' }, emo: 'sad' },
+    ],
+    next: null,
+  },
+  quest_noah_offer: {
+    id: 'quest_noah_offer',
+    lines: [
+      { who: 'noah', text: { ru: 'Я оставил на крыше записку. Не для уборщицы.', en: 'I left a note on the roof. Not for the janitor.' }, emo: 'neutral' },
+      { who: 'kai', text: { ru: 'Почему не отдал сразу?', en: 'Why not just give it to me?' }, emo: 'surprise' },
+      { who: 'noah', text: { ru: 'Потому что на крыше её читают иначе. Найди — поймёшь.', en: 'Because on the roof it reads differently. Find it — you’ll see.' }, emo: 'soft' },
+    ],
+    next: null,
+  },
+  quest_noah_done: {
+    id: 'quest_noah_done',
+    lines: [
+      { who: 'noah', text: { ru: 'Нашёл?', en: 'Found it?' }, emo: 'neutral' },
+      { who: 'kai', text: { ru: 'Нашёл. Ты прав: на крыше читается иначе.', en: 'Found it. You were right: on the roof it reads differently.' }, emo: 'soft' },
+      { who: 'noah', text: { ru: 'Хорошо. Значит, не зря лазил.', en: 'Good. So climbing up there wasn’t for nothing.' }, emo: 'smile' },
+    ],
+    next: null,
+  },
+
   // ══════════ FREE ROAM ══════════
   amb_chips: {
     id: 'amb_chips',

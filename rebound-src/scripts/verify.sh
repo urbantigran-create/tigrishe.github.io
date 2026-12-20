@@ -30,6 +30,9 @@ npx tsx scripts/camera-probe.ts
 step 'ввод: клавиатура, мышь, геймпад'
 npx tsx scripts/input-probe.ts
 
+step 'задания: данные и счётчики шагов'
+npx tsx scripts/quest-probe.ts
+
 step 'расписание: маршруты персонажей'
 npx tsx scripts/schedule-probe.ts
 

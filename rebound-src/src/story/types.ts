@@ -175,6 +175,9 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'chips_bond', title: { ru: 'Ближе', en: 'Closer' }, desc: { ru: 'Доверие Чипса достигло 70.', en: 'Chips’ trust reached 70.' } },
   { id: 'all_notes', title: { ru: 'Внимательный', en: 'Observant' }, desc: { ru: 'Найди все шесть заметок.', en: 'Find all six notes.' } },
   { id: 'the_end', title: { ru: 'Рикошет сердца', en: 'Rebound of the heart' }, desc: { ru: 'Пройди все четыре главы.', en: 'Finish all four chapters.' } },
+  { id: 'van_shot', title: { ru: 'В воздухе', en: 'In the air' }, desc: { ru: 'Сними Вана в движении — 70 баллов и выше.', en: 'Shoot Van in motion at 70 or better.' } },
+  { id: 'quest_first', title: { ru: 'Не только смотреть', en: 'More than watching' }, desc: { ru: 'Выполни первое побочное задание.', en: 'Complete your first side quest.' } },
+  { id: 'quest_all', title: { ru: 'Свой человек', en: 'One of them' }, desc: { ru: 'Выполни все пять побочных заданий.', en: 'Complete all five side quests.' } },
   { id: 'exhibition', title: { ru: 'На стенде', en: 'On the wall' }, desc: { ru: 'Доведи выставку до открытия.', en: 'Get the exhibition to opening night.' } },
 ];
 

@@ -36,6 +36,8 @@ export interface Progress {
   flags: Record<string, boolean | number | string>;
   notes: string[];
   achievements: string[];
+  /** Побочные задания: id → { status, счётчики шагов }. */
+  quests: Record<string, { status: 'active' | 'done'; steps: number[] }>;
   stats: Stats;
   photos: Photo[];
   seenTitles: number[];
@@ -74,6 +76,23 @@ export const defaultSettings: Settings = {
   textScale: 1,
 };
 
+/** Задания: только известные формы, счётчики — неотрицательные целые. */
+function sanitizeQuests(raw: unknown): Progress['quests'] {
+  const out: Progress['quests'] = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [id, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!/^[a-z0-9_]{1,40}$/.test(id)) continue;
+    const rec = value as { status?: unknown; steps?: unknown };
+    if (!rec || typeof rec !== 'object') continue;
+    if (rec.status !== 'active' && rec.status !== 'done') continue;
+    const steps = Array.isArray(rec.steps)
+      ? rec.steps.slice(0, 8).map((n) => Math.max(0, Math.min(99, Math.floor(Number(n) || 0))))
+      : [];
+    out[id] = { status: rec.status, steps };
+  }
+  return out;
+}
+
 export function freshProgress(): Progress {
   return {
     chapter: 0,
@@ -81,6 +100,7 @@ export function freshProgress(): Progress {
     flags: {},
     notes: [],
     achievements: [],
+    quests: {},
     stats: { shots: 0, made: 0, rebounds: 0, photos: 0, bondChips: 0, bondMimi: 0, playSeconds: 0 },
     photos: [],
     seenTitles: [],
@@ -143,6 +163,7 @@ function sanitize(data: SaveData, chapters: number): SaveData {
     flags: p.flags && typeof p.flags === 'object' ? p.flags : {},
     notes: Array.isArray(p.notes) ? p.notes.filter((n) => typeof n === 'string').slice(-40) : [],
     achievements: Array.isArray(p.achievements) ? p.achievements.filter((a) => typeof a === 'string') : [],
+    quests: sanitizeQuests(p.quests),
     seenTitles: Array.isArray(p.seenTitles) ? p.seenTitles.filter((n) => Number.isFinite(n)) : [],
     photos: Array.isArray(p.photos) ? p.photos.filter((ph) => ph && typeof ph.url === 'string').slice(-12) : [],
     stats: { ...base.stats, ...(p.stats ?? {}) },

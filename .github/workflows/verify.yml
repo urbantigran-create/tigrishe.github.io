@@ -46,6 +46,9 @@ jobs:
       - name: Ввод (клавиатура, мышь, геймпад)
         run: npx tsx scripts/input-probe.ts
 
+      - name: Побочные задания
+        run: npx tsx scripts/quest-probe.ts
+
       - name: Расписание прогулки
         run: npx tsx scripts/schedule-probe.ts
 

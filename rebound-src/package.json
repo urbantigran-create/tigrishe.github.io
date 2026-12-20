@@ -41,7 +41,8 @@
     "model:intake": "tsx scripts/model-intake.ts",
     "face:template": "tsx scripts/face-template.ts",
     "schedule:probe": "tsx scripts/schedule-probe.ts",
-    "album:probe": "tsx scripts/album-probe.ts"
+    "album:probe": "tsx scripts/album-probe.ts",
+    "quest:probe": "tsx scripts/quest-probe.ts"
   },
   "dependencies": {
     "three": "0.187.0"
