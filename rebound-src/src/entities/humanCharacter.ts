@@ -328,7 +328,7 @@ export class HumanCharacter {
             const bottom = ramp(p.y - (m.hipY + h * 0.015), 0, h * 0.02);
             if (bottom <= 0) return 0;
             // разрез по центру: плавный, иначе кромка идёт зигзагом по треугольникам
-            if (p.z > 0.01) {
+            if (p.z > 0.01 && !o.plaid) {
               const gap = ramp(Math.abs(p.x), 0.022, 0.034);
               return gap * bottom;
             }
