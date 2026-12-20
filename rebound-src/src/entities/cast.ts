@@ -27,7 +27,7 @@ export const CHAR_LOOKS: Record<string, CharacterOptions> = {
     freckles: true,
     accent: '#8c9a5c', outfit: 'jacket', sleeve: 'long', pants: true, boots: false,
     headphones: 'neck', eye: '#d3a34a', eyeDark: '#6d4d18', lash: '#2b2018',
-    mouth: '#7e3f4c', blush: '#e08a86', headband: '#2f8f97',
+    mouth: '#7e3f4c', blush: '#e08a86', headband: '#2f8f97', earrings: '#e8c15a',
     height: 1.87, build: 1.05,
   },
   // Mimi Rose — pink bob, green eyes, cream blouse, pink skirt.

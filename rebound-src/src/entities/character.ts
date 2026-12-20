@@ -51,6 +51,8 @@ export interface CharacterOptions {
   cap?: string;
   /** Fabric band across the brow, like Chips wears in the comic. */
   headband?: string;
+  /** цвет серёг (маленькие шарики по краю уха) */
+  earrings?: string;
   /** Hair ornament tucked behind the ear, like Noah's hibiscus. */
   flower?: string;
   capBrim?: string;

@@ -691,13 +691,31 @@ export class HumanCharacter {
     }
 
     if (o.headband) {
+      // повязка должна лежать ПОВЕРХ волос: радиус 1.02 rx уходил под оболочку
+      // причёски, и главная примета Chips пропадала (на превью её не было)
       const band = new THREE.Mesh(
-        new THREE.TorusGeometry(rx * 1.02, rx * 0.09, 8, 26, Math.PI * 1.2),
+        new THREE.TorusGeometry(rx * 1.24, rx * 0.08, 8, 30, Math.PI * 1.30),
         toon(o.headband),
       );
-      band.rotation.set(Math.PI / 2 + 0.3, 0, 0);
-      band.position.set(0, head.browY - head.ry * 0.06, head.cz);
+      band.rotation.set(Math.PI / 2 + 0.38, 0, 0);
+      band.position.set(0, head.browY + head.ry * 0.16, head.cz - head.rz * 0.03);
       put(band);
+    }
+
+    if (o.earrings) {
+      // серьги: маленькие шарики по краю уха — читаются в профиль и в анфас
+      const gold = toon(o.earrings);
+      for (const side of [-1, 1] as const) {
+        for (let i = 0; i < 2; i++) {
+          const stud = new THREE.Mesh(new THREE.SphereGeometry(head.rx * 0.035, 8, 6), gold);
+          stud.position.set(
+            side * head.rx * 0.97,
+            head.eyeY - head.ry * (0.12 + i * 0.11),
+            head.cz - head.rz * 0.02,
+          );
+          put(stud);
+        }
+      }
     }
 
     if (o.glasses) {
