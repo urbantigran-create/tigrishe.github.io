@@ -58,9 +58,10 @@ EYE_TEX_DIR = "preview/blender/eyes"
 CAST = {
     "kai": dict(
         id="kai",
-        skin="#e8c9ab", skin_deep="#c99a78",
-        eye="#8fb6c8", iris_dark="#3d6480", lash="#4a3f4b", brow="#a8906f",
-        hair="#d9c3ad", hair_dark="#b1937c", hair_light="#f2e4d6",
+        # реф: бледная тёплая кожа, пепельно-розовый блонд, серо-сиреневые глаза
+        skin="#f0d3c0", skin_deep="#cfa189",
+        eye="#a49ac0", iris_dark="#584f78", lash="#4b3c45", brow="#c3a2a0",
+        hair="#dfc8cb", hair_dark="#b7959c", hair_light="#f4e6e7",
         lip="#c08878", blush="#d98f7e",
         # форма
         width=1.00, depth=1.00, height=1.02, jaw=1.00, chin_w=0.98, chin_fwd=1.00,
@@ -86,13 +87,15 @@ CAST = {
         nose_len=0.90, nose_w=0.84, lip_w=0.90, lip_full=1.06, mouth_z=0.99,
         neck=0.90, ear=0.94,
         hair_volume=1.00, hair_flare=0.008, hairline=0.58, hair_back=0.02, hair_side=0.16,
-        bangs=0.30, bangs_sweep=-0.35, hair_spikes=0.0,
+        bangs=0.30, bangs_sweep=-0.35, hair_spikes=0.0, bow=True,
+        bow_color="#e8336f",
     ),
     "noah": dict(
         id="noah",
-        skin="#f2e2da", skin_deep="#d3b3a6",
-        eye="#8f86d8", iris_dark="#453d8a", lash="#4a4460", brow="#c9c8de",
-        hair="#f2f3f7", hair_dark="#cfd3e2", hair_light="#ffffff",
+        # реф: тёмная кожа, тёмно-каштановые кудри, янтарные глаза, густые брови
+        skin="#9a6a4a", skin_deep="#6f4630",
+        eye="#c99a3f", iris_dark="#6b4a1e", lash="#2b1f22", brow="#2a1c18",
+        hair="#3a2923", hair_dark="#211713", hair_light="#5c4438",
         lip="#d69a97", blush="#dda3ab",
         width=0.97, depth=0.99, height=1.00, jaw=0.90, chin_w=0.88, chin_fwd=0.96,
         cheek=1.08, cheek_z=1.02, temple=0.98, cranium=1.02,
@@ -100,8 +103,8 @@ CAST = {
         brow_z=1.02, brow_thick=0.90, brow_angle=0.0,
         nose_len=0.94, nose_w=0.90, lip_w=0.94, lip_full=1.00, mouth_z=1.00,
         neck=0.96, ear=1.00,
-        hair_volume=1.04, hair_flare=0.010, hairline=0.58, hair_back=-0.02, hair_side=0.20,
-        bangs=0.32, bangs_sweep=0.15, hair_spikes=0.0,
+        hair_volume=1.18, hair_flare=0.020, hairline=0.58, hair_back=-0.02, hair_side=0.22,
+        bangs=0.32, bangs_sweep=0.15, hair_spikes=0.0, curl=1.0,
     ),
 }
 
@@ -747,7 +750,7 @@ def surface_point(surf, angle: float, z: float, offset: float = 0.0):
 
 
 def ribbon(name, pts, half_w, bulge, material, taper=0.55):
-    """Лента-прядь: три линии (край-середина-край), к концу сужается."""
+    """Плоская лента — оставлена для мелочи (брови, кончики)."""
     verts, faces = [], []
     n = len(pts)
     for i, p in enumerate(pts):
@@ -773,6 +776,131 @@ def ribbon(name, pts, half_w, bulge, material, taper=0.55):
     return mesh_object(name, verts, faces, material)
 
 
+def _frame(pts, i, n):
+    """Касательная, «наружу» и «в сторону» в точке пряди."""
+    t = pts[min(i + 1, n - 1)] - pts[max(i - 1, 0)]
+    if t.length < 1e-6:
+        t = Vector((0.0, 0.0, -1.0))
+    t.normalize()
+    radial = Vector((pts[i].x, pts[i].y - 0.010, 0.0))
+    if radial.length < 1e-6:
+        radial = Vector((0.0, -1.0, 0.0))
+    radial.normalize()
+    radial = (radial - t * radial.dot(t))
+    if radial.length < 1e-6:
+        radial = Vector((0.0, -1.0, 0.0))
+    radial.normalize()
+    side = t.cross(radial).normalized()
+    return t, radial, side
+
+
+def clump(name, pts, half_w, thick, material, taper_w=0.86, taper_t=0.72,
+          sides=6, twist=0.0, pointy=False):
+    """Клок — объёмная прядь с сечением: сплющенная «лепёшка», сужается к кончику.
+
+    Именно этого не хватало плоским лентам: у ленты видно ребро, оно ловит свет
+    острой полосой, у клока есть толщина 4–8 мм и гладкая нормаль по кругу, так
+    что блик идёт полосой вдоль пряди, как на волосах в артах.
+    """
+    n = len(pts)
+    verts, faces, rings = [], [], []
+    for i, p in enumerate(pts):
+        t, radial, side = _frame(pts, i, n)
+        k = i / max(1, n - 1)
+        # ширина: у корня не максимум — клок сначала раздаётся, потом сходит в точку
+        body = 0.60 + 0.40 * sstep(0.0, 0.30, k)
+        w = half_w * body * (1.0 - taper_w * k ** 1.5)
+        th = thick * (1.0 - taper_t * k ** 1.1)
+        tw = twist * k
+        ring = len(verts)
+        for j in range(sides):
+            a = 2.0 * math.pi * j / sides + tw
+            verts.append(p + side * (w * math.cos(a)) + radial * (th * math.sin(a)))
+        rings.append(ring)
+    for i in range(n - 1):
+        a, b = rings[i], rings[i + 1]
+        for j in range(sides):
+            j2 = (j + 1) % sides
+            faces.append((a + j, a + j2, b + j2, b + j))
+    faces.append(tuple(range(rings[0] + sides - 1, rings[0] - 1, -1)))
+    if pointy:
+        # кончик сходится в точку: у плоского торца видно грань, и она блестит
+        tip = len(verts)
+        last = pts[-1] + _frame(pts, n - 1, n)[0] * (half_w * 0.55)
+        verts.append(last)
+        r = rings[-1]
+        for j in range(sides):
+            faces.append((r + j, r + (j + 1) % sides, tip))
+    else:
+        faces.append(tuple(rings[-1] + j for j in range(sides)))
+    return mesh_object(name, verts, faces, material)
+
+
+def _ellipsoid(name, center, axes, radii, material, rings=8, segs=12):
+    """Эллипсоид в произвольном базисе — из него собирается бант."""
+    u, v, w = axes
+    verts, faces = [], []
+    for i in range(1, rings):
+        phi = math.pi * i / rings
+        for j in range(segs):
+            th = 2.0 * math.pi * j / segs
+            verts.append(center
+                         + u * (radii[0] * math.sin(phi) * math.cos(th))
+                         + v * (radii[1] * math.sin(phi) * math.sin(th))
+                         + w * (radii[2] * math.cos(phi)))
+    top = len(verts)
+    verts.append(center + w * radii[2])
+    bot = len(verts)
+    verts.append(center - w * radii[2])
+    for i in range(rings - 2):
+        a, b = i * segs, (i + 1) * segs
+        for j in range(segs):
+            j2 = (j + 1) % segs
+            faces.append((a + j, a + j2, b + j2, b + j))
+    for j in range(segs):
+        j2 = (j + 1) % segs
+        faces.append((top, j2, j))
+        faces.append((bot, (rings - 2) * segs + j, (rings - 2) * segs + j2))
+    return mesh_object(name, verts, faces, material)
+
+
+def bow_material(cfg):
+    name = f"bow_{cfg['id']}"
+    m = bpy.data.materials.get(name)
+    if m:
+        return m
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    bsdf = m.node_tree.nodes["Principled BSDF"]
+    bsdf.inputs["Base Color"].default_value = (*hex_rgb(cfg.get("bow_color", "#e8336f")), 1.0)
+    bsdf.inputs["Roughness"].default_value = 0.78
+    if "Sheen Weight" in bsdf.inputs:
+        bsdf.inputs["Sheen Weight"].default_value = 0.25
+    return m
+
+
+def hair_bow(cfg, surf, side=1):
+    """Бант Мими: две доли + узел, посажен на прядь над ухом."""
+    mat = bow_material(cfg)
+    ang = math.radians(side * 64.0)
+    z = H * cfg["height"] * 0.615
+    p = surface_point(surf, ang, z, offset=0.026)
+    if p is None:
+        return []
+    n = Vector((math.sin(ang), -math.cos(ang), 0.35)).normalized()
+    up = Vector((0.0, 0.0, 1.0))
+    side_ax = n.cross(up).normalized()
+    up_ax = side_ax.cross(n).normalized()
+    parts = []
+    for k in (-1, 1):
+        c = p + side_ax * (k * 0.024) + up_ax * (k * -0.006) + n * 0.005
+        parts.append(_ellipsoid(f"bow_lobe{k}", c, (side_ax, up_ax, n),
+                                (0.026, 0.019, 0.0085), mat))
+    parts.append(_ellipsoid("bow_knot", p + n * 0.010, (side_ax, up_ax, n),
+                            (0.012, 0.012, 0.010), mat, rings=6, segs=10))
+    return parts
+
+
 def hair_strand(surf, cfg, a0, a1, z0, z1, off0=0.006, off1=0.010,
                 steps=6, bend=0.0):
     """Прядь по поверхности: идёт по коже от корней к кончику, не «палкой»."""
@@ -789,63 +917,87 @@ def hair_strand(surf, cfg, a0, a1, z0, z1, off0=0.006, off1=0.010,
 
 
 def build_hair(cfg, head, surf):
-    """Большая масса + крупные пряди (чёлка, бока, затылок) + мелкие кончики."""
+    """Оболочка + клоки (чёлка, бока, затылок) + мелкие кончики.
+
+    Клоков мало и они крупные: 5 на чёлку, 2 по бокам, 4 на затылке. Пять-семь
+    крупных форм читаются в силуэте, а пятнадцать узких лент превращаются в
+    «штриховку». Мелкие кончики — отдельный, третий уровень.
+    """
     hh = H * cfg["height"]
     parts = [hair_mass(cfg, head, surf)]
     rng = __import__("random").Random(11)
     base_mat = hair_material(cfg)
     tip_mat = hair_material(cfg, tip=True)
-
     brow_z = hh * 0.520
-    off = lambda k: 0.010 + 0.006 * k      # смещение поверх массы
 
-    # --- чёлка: 5 крупных прядей поверх лба --------------------------------
-    n_bangs = 7
-    for i in range(n_bangs):
-        k = (i + 0.5) / n_bangs
-        a0 = math.radians(-58 + 116 * k)
-        a1 = a0 + math.radians(cfg["bangs_sweep"] * 30)
-        z0 = hh * (cfg["hairline"] + 0.075)
-        z1 = brow_z + rng.uniform(-0.006, 0.006) - 0.018 * abs(k - 0.5)
-        pts = hair_strand(surf, cfg, a0, a1, z0, z1, off0=0.008, off1=0.018,
-                          steps=7, bend=(k - 0.5) * 1.6)
-        if len(pts) < 3:
-            continue
-        parts.append(ribbon(f"bang{i}", pts, 0.015 + rng.uniform(-0.0015, 0.003),
-                            0.0025, base_mat, taper=0.88))
-
-    # --- боковые пряди: рамка лица, до линии челюсти -----------------------
-    for side in (-1, 1):
-        a0 = math.radians(side * 74)
-        a1 = math.radians(side * 92)
-        z0 = hh * (cfg["hairline"] + 0.02)
-        z1 = hh * (cfg["hair_side"] + 0.02)
-        pts = hair_strand(surf, cfg, a0, a1, z0, z1, off0=0.016, off1=0.020,
-                          steps=8, bend=side * 0.5)
-        if len(pts) >= 3:
-            parts.append(ribbon(f"side{side}", pts, 0.016, 0.003, base_mat, taper=0.70))
-
-    # --- затылок: 4 крупные пряди поверх массы -----------------------------
+    # --- чёлка: 5 крупных клоков поверх лба --------------------------------
     for i in range(4):
         k = (i + 0.5) / 4
-        a0 = math.radians(105 + 150 * k)
-        z0 = hh * (cfg["hairline"] + 0.10)
-        z1 = hh * (cfg["hair_back"] + 0.06)
-        pts = hair_strand(surf, cfg, a0, a0 + math.radians(rng.uniform(-5, 5)),
-                          z0, z1, off0=0.016, off1=0.026, steps=9, bend=0.3)
-        if len(pts) >= 3:
-            parts.append(ribbon(f"back{i}", pts, 0.020, 0.003,
-                                base_mat if i % 2 else tip_mat, taper=0.70))
+        a0 = math.radians(-64 + 128 * k)
+        a1 = a0 + math.radians(cfg["bangs_sweep"] * 30 + 8 * (k - 0.5))
+        z0 = hh * (cfg["hairline"] + 0.080)
+        # длина вразнобой: чёлка не «частокол», пряди кончаются на разной высоте
+        drop = (0.004, -0.020, -0.008, -0.024)[i]
+        z1 = brow_z + drop
+        pts = hair_strand(surf, cfg, a0, a1, z0, z1, off0=0.002, off1=0.006,
+                          steps=9, bend=(k - 0.5) * 1.2)
+        if len(pts) >= 4:
+            parts.append(clump(f"bang{i}", pts, 0.036, 0.0040, base_mat,
+                               taper_w=0.80, taper_t=0.75, pointy=True,
+                               twist=math.radians(10) * (1 if i % 2 else -1)))
+
+    # --- бока: клок-рамка лица, до линии челюсти ---------------------------
+    for side in (-1, 1):
+        pts = hair_strand(surf, cfg, math.radians(side * 72), math.radians(side * 94),
+                          hh * (cfg["hairline"] + 0.02), hh * (cfg["hair_side"] + 0.03),
+                          off0=0.008, off1=0.009, steps=9, bend=side * 0.5)
+        if len(pts) >= 4:
+            parts.append(clump(f"side{side}", pts, 0.0215, 0.0058, base_mat,
+                               taper_w=0.80, taper_t=0.9, pointy=True,
+                               twist=math.radians(22) * -side))
+
+    # --- затылок: 4 клока, перекрывают друг друга --------------------------
+    for i in range(4):
+        k = (i + 0.5) / 4
+        a0 = math.radians(102 + 156 * k)
+        pts = hair_strand(surf, cfg, a0, a0 + math.radians(rng.uniform(-6, 6)),
+                          hh * (cfg["hairline"] + 0.10), hh * (cfg["hair_back"] + 0.06),
+                          off0=0.010, off1=0.013, steps=10, bend=0.3)
+        if len(pts) >= 4:
+            parts.append(clump(f"back{i}", pts, 0.0275, 0.0072,
+                               base_mat if i % 2 else tip_mat,
+                               taper_w=0.84, taper_t=0.9, pointy=True,
+                               twist=math.radians(14)))
+
+    # --- коронный слой: 6 широких клоков от макушки к краю массы ----------
+    #      без него оболочка читается как гладкий шлем: силуэт должен быть
+    #      рваным, а не «шапочка для плавания».
+    for i in range(8):
+        side = -1 if i < 4 else 1
+        a0 = side * math.radians(36 + 30 * (i % 4) + rng.uniform(-7, 7))
+        a1 = a0 + side * math.radians(rng.uniform(14, 34))
+        z0 = hh * (cfg["hairline"] + rng.uniform(0.15, 0.24))
+        z1 = hh * (hair_bottom(cfg, a1) + rng.uniform(-0.02, 0.01))
+        pts = hair_strand(surf, cfg, a0, a1, z0, z1, off0=0.004, off1=0.009,
+                          steps=10, bend=rng.uniform(-0.4, 0.4))
+        if len(pts) >= 4:
+            parts.append(clump(f"crown{i}", pts, 0.0300, 0.0050, base_mat,
+                               taper_w=0.80, taper_t=0.9, pointy=True,
+                               twist=math.radians(rng.uniform(-7, 7))))
 
     # --- мелкие кончики: 6 тонких прядей вразнобой -------------------------
     for i in range(6):
-        a0 = math.radians(rng.uniform(-170, 170))
-        z0 = hh * (hair_bottom(cfg, a0) + 0.02)
+        a0 = math.radians(rng.choice((-1, 1)) * rng.uniform(62, 172))
+        z0 = hh * (hair_bottom(cfg, rng.uniform(-math.pi, math.pi)) + 0.02)
         pts = hair_strand(surf, cfg, a0, a0 + math.radians(rng.uniform(-8, 8)),
                           z0, z0 - hh * rng.uniform(0.02, 0.05),
-                          off0=0.018, off1=0.024, steps=4)
+                          off0=0.012, off1=0.014, steps=5)
         if len(pts) >= 3:
-            parts.append(ribbon(f"tip{i}", pts, 0.010, 0.002, tip_mat, taper=0.9))
+            parts.append(clump(f"tip{i}", pts, 0.0090, 0.0030, tip_mat,
+                               taper_w=0.96, taper_t=0.9, pointy=True))
+
+    if cfg.get("bow"):
+        parts.extend(hair_bow(cfg, surf, side=1))
     return parts
 
 

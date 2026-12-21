@@ -27,9 +27,10 @@ IRIS_RY = 0.96         # доля от ALMOND_RY
 
 CAST = {
     "kai": dict(
-        sclera="#eeeaf0", sclera_shade="#cfc8d6",
-        iris_light="#cfe6f4", iris_mid="#8fb6d4", iris_rim="#3d6480",
-        pupil="#14161c", lash="#4a4152",
+        # реф: серо-сиреневые глаза, не голубые
+        sclera="#f0ecf1", sclera_shade="#d2cbd9",
+        iris_light="#d9d3ee", iris_mid="#a49ac0", iris_rim="#584f78",
+        pupil="#15131b", lash="#4b3c45",
     ),
     "mimi": dict(
         sclera="#f3edf0", sclera_shade="#dccbd4",
@@ -37,10 +38,10 @@ CAST = {
         pupil="#180d13", lash="#7a4257",
     ),
     "noah": dict(
-        # по артам у Ноа глаза сине-фиолетовые, а не голубые
-        sclera="#ece8f0", sclera_shade="#d2cbdd",
-        iris_light="#cdc8f5", iris_mid="#8f86d8", iris_rim="#453d8a",
-        pupil="#12101c", lash="#4a4460",
+        # реф: у Ноа янтарные глаза на тёмном лице, тёмная подводка
+        sclera="#f1ebe4", sclera_shade="#d8cbbd",
+        iris_light="#eccd7d", iris_mid="#c99a3f", iris_rim="#6b4a1e",
+        pupil="#150f08", lash="#2b1f22",
     ),
 }
 
