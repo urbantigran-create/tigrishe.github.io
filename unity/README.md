@@ -18,6 +18,8 @@ Actions, а не машина агента. Схема такая:
 | `ProjectSettings/ProjectVersion.txt` | заглушка `2022.3.20f1` — замени на свою версию |
 | `Assets/Editor/CiBuild.cs` | сборка без человека: URP-ассет, сцена, материалы, три платформы |
 | `Assets/Scripts/Turn.cs` | вращение заглушки, чтобы в WebGL было видно, что цикл живой |
+| `Assets/Shaders/Toon.shader` | тун под URP 14: ступеньки N·L, тень солнца, rim + ShadowCaster/DepthOnly |
+| `Assets/Shaders/ToonOutline.shader` | контур «инвертированный корпус», толщина в метрах |
 | `../.github/workflows/unity.yml` | CI: WebGL + Linux + Windows, лицензия из секретов |
 
 Сцена `Assets/Scenes/Boot.unity`, URP-ассет и материалы **не** лежат в
@@ -53,8 +55,19 @@ gh run view <id> --log | grep -i error    # ошибки компиляции C#
 gh run download <id> -n rebound-webgl     # артефакт в песочницу
 ```
 
-WebGL-сборку можно поднять локально (`npx http-server`) и снимать кадры
-Playwright'ом — так же, как снимаются кадры three.js-версии.
+Готовый цикл уже написан, ничего вручную:
+
+```bash
+cd rebound-src
+node scripts/unity-pull.mjs --list     # какие сборки лежат в артефактах
+node scripts/unity-pull.mjs --shot     # скачать rebound-webgl, поднять сервер, снять кадр
+# -> preview/unity/webgl/**  и  preview/unity/webgl-shot.png
+```
+
+`unity-pull.mjs` тянет артефакт через `api.github.com` (единственный внешний
+хост, который доступен агенту, кроме npm/pypi), `unity-shot.mjs` ждёт, пока
+лоадер Unity спрячется либо кадр начнёт меняться, и делает снимок. Проверено на
+сыром WebGL-канвасе: headless chromium на SwiftShader рисует WebGL2.
 
 ## Локально
 
@@ -63,8 +76,9 @@ Playwright'ом — так же, как снимаются кадры three.js-�
 
 ## Что дальше по персонажам
 
-1. Порт `src/entities/*` (голова, волосы, лицо) в URP-toon шейдер + инвертированный
-   контур (Second Pass, как в three.js-версии).
+1. Порт `src/entities/*` (голова, волосы, лицо): тун-шейдер и контур уже лежат,
+   осталось перенести генераторы геометрии (C# по образцу `hairKit.ts`,
+   `humanCharacter.ts`) и атлас лица (`animeFace.ts`).
 2. Модель тела — из `public/models/mh/*.glb` (Humanoid-риг уже есть), импорт
    через glTFast или UnityGLTF.
 3. Анимации: idle/разговор — пока процедурные, как в three.js.

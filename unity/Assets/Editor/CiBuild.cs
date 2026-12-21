@@ -126,7 +126,23 @@ namespace Rebound.EditorTools
             var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
             cube.name = "Debug Cube";
             cube.transform.position = new Vector3(0f, 1f, 0f);
-            cube.GetComponent<MeshRenderer>().sharedMaterial = Material(CubeMatPath, new Color(0.55f, 0.62f, 0.78f), 0.2f);
+
+            // Два материала на одном рендерере: тун + контур. Если шейдер контура
+            // не нашёлся, остаётся только тун — сборка от этого не падает.
+            var toonMat = ToonMaterial(CubeMatPath, new Color(0.55f, 0.62f, 0.78f), new Color(0.44f, 0.5f, 0.66f));
+            var outline = Shader.Find("Rebound/ToonOutline");
+            var renderer = cube.GetComponent<MeshRenderer>();
+            if (outline != null)
+            {
+                var outlineMat = new Material(outline);
+                AssetDatabase.CreateAsset(outlineMat, MaterialDir + "/Debug-Cube-Outline.mat");
+                renderer.sharedMaterials = new[] { toonMat, outlineMat };
+            }
+            else
+            {
+                renderer.sharedMaterial = toonMat;
+            }
+
             cube.AddComponent<Turn>();
 
             EditorSceneManager.MarkSceneDirty(scene);
@@ -141,6 +157,32 @@ namespace Rebound.EditorTools
             mat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
             mat.SetColor("_BaseColor", color);
             mat.SetFloat("_Smoothness", smoothness);
+            AssetDatabase.CreateAsset(mat, path);
+            return mat;
+        }
+
+        /// <summary>
+        /// Материал на нашем тун-шейдере. Shader.Find возвращает null, только если
+        /// файл шейдера потерялся, поэтому падаем обратно на Lit — сцена всё равно
+        /// соберётся и по кадру будет видно, что шейдер не подхватился (розовый
+        /// Lit вместо ступенек).
+        /// </summary>
+        private static Material ToonMaterial(string path, Color color, Color shade)
+        {
+            var toon = Shader.Find("Rebound/Toon");
+            if (toon == null)
+            {
+                Debug.LogWarning("[CiBuild] Rebound/Toon не найден — беру URP/Lit.");
+                return Material(path, color, 0.2f);
+            }
+
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat != null) return mat;
+
+            mat = new Material(toon);
+            mat.SetColor("_BaseColor", color);
+            mat.SetColor("_ShadeColor", shade);
+            mat.SetFloat("_Steps", 4f);
             AssetDatabase.CreateAsset(mat, path);
             return mat;
         }
