@@ -295,6 +295,60 @@ npm run models:one -- --char kai --render preview/blender --views 0,35,90
 Промежуточные кадры: `preview/blender/head-<char>-000.png` (фас) и `-035.png` (три четверти).
 
 
+### Сцена, свет и камера: `scripts/blender/scene_kit.py`
+
+Пока головы строились, а свет ставился «на глазок», рендеры выглядели как манекен в тёмной
+комнате: три лампы в произвольных точках, `Standard` view transform, никакого фона. Теперь сцена
+собирается одним модулем — по конспекту `docs/BLENDER-SCENE.md` (свет, камера, цвет, рендер, композ,
+циклорама). Что в нём:
+
+* `make_cyc_wall` — бесшовная циклорама одной сеткой (пол → скругление → стена), без модификаторов;
+* `studio_lights` — key / fill / rim (+ необязательный eye light) по сферическим координатам,
+  каждая лампа с `TRACK_TO`; fill и rim получают **light linking** на коллекцию персонажа, чтобы
+  не заливать фон;
+* `world_gradient` — вертикальный градиент мира, отдельно «что видит камера» (Light Path → Is Camera Ray);
+* `setup_camera` — 85 мм, DOF на объекте;
+* `setup_cycles` — адаптивные сэмплы, OpenImageDenoise, лимит отскоков, clamp, AgX;
+* `add_bloom` — композ Blender 5.0 через `scene.compositing_node_group`: Glare → виньетка;
+* `clear_studio` — повторный вызов студии не плодит дубли (объекты живут в коллекции `STUDIO`).
+
+Подобранные значения для головы 0.235 м (масштаб `HEAD_H / 0.235`, мощности умножаются на квадрат
+масштаба):
+
+| лампа | тип | размер | азимут/элевация | дистанция | мощность |
+| --- | --- | --- | --- | --- | --- |
+| key | Area, rectangle 1.3:1 | 0.50 м | −46° / 30° | 1.10 м | 6.5 Вт |
+| fill | Area | 1.10 м | +55° / 4° | 1.85 м | 2.5 Вт |
+| rim | Area, disk | 0.30 м | +150° / 30° | 0.80 м | 8 Вт |
+| eye | Area, disk | 0.05 м | −8° / 9° | 0.55 м | 0.05 Вт (по умолчанию выключен) |
+
+Мир: градиент `0.045…0.20`, `Strength 0.30`; AgX, `Exposure 0`; сэмплы 20–24 при 560 px.
+
+Три грабли, на которых это собиралось (все воспроизведены на рендере):
+
+1. **Пол циклорамы нельзя ставить на высоту центра головы** — он проходит через лицо и «режет»
+   его светлой полосой. Пол ниже бюста, `ground_z = -0.10 * scale`.
+2. **Контровой за стеной фона** светит в стену сзади и заливает всю сцену. Лампа внутри
+   (`distance 0.80`), стена дальше (`behind 1.60`).
+3. **Без light linking контровой всё равно греет фон** (пол в кадре светлел на 75 % и переотражал
+   на лицо). С `receiver_collection = SUBJECT` прибавка ~6 %, то есть работает именно обводка.
+
+Учебный лист (та же голова в четырёх схемах): `preview/blender/lighting-study.png`,
+пересобирается двумя командами:
+
+```bash
+python3 scripts/blender/lighting_study.py --char kai --out preview/blender/study
+python3 scripts/blender/contact_sheet.py --out preview/blender/lighting-study.png --cell 340 --cols 4 \
+  "1. ключ по оси камеры — плоско=preview/blender/study/light-kai-1-frontal.png" \
+  "2. один ключ off-axis=preview/blender/study/light-kai-2-single.png" \
+  "3. ключ + фил=preview/blender/study/light-kai-3-three.png" \
+  "4. + контровой=preview/blender/study/light-kai-4-full.png"
+```
+
+`contact_sheet.py` — отдельный маленький скрипт на Pillow (в bpy-песочнице Pillow нет): склеивает
+кадры с подписями в лист.
+
+
 ## Браузер: что выяснилось на второй попытке
 
 `npx playwright install --with-deps chromium` в этом образе не проходит: `apt-get` не видит ни одного

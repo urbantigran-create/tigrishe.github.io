@@ -30,6 +30,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from blender_env import boot, clean_scene  # noqa: E402
+import scene_kit as sk  # noqa: E402
 
 bpy = boot()
 import bmesh  # noqa: E402
@@ -823,64 +824,41 @@ def build_character(name: str, cfg):
     return cfg
 
 
-def stage_lights():
-    for name, energy, size, loc, rot in (
-        ("key", 220, 2.2, (1.5, -2.2, 2.2), (52, 0, 34)),
-        ("fill", 70, 3.0, (-2.2, -1.6, 0.8), (74, 0, -28)),
-        ("rim", 150, 1.6, (-0.6, 2.6, 2.0), (120, 0, 190)),
-    ):
-        light = bpy.data.lights.new(name, "AREA")
-        light.energy = energy
-        light.size = size
-        ob = bpy.data.objects.new(name, light)
-        ob.location = loc
-        ob.rotation_euler = tuple(math.radians(a) for a in rot)
-        link(ob)
+def stage(bpy, samples: int = 24, res: int = 640, view_transform: str = "AgX",
+          exposure: float = 0.0, backdrop: bool = True, bloom: bool = True,
+          preset: dict | None = None):
+    """Собрать студию вокруг головы и настроить рендер.
+
+    Центр головы — на `HEAD_H * 0.5`, пол циклорамы ниже бюста (иначе пол
+    проходит через лицо: проверено на рендере), камера 85 мм на уровне глаз.
+    """
+    center = (0.0, 0.0, HEAD_H * 0.50)
+    scale = HEAD_H / 0.235
+    studio = sk.build_studio(
+        bpy, center=center, scale=scale, ground_z=-0.10 * scale,
+        backdrop=backdrop, bloom=bloom, preset=preset,
+        view_transform=view_transform, exposure=exposure,
+        subject_objects=sk.subject_meshes(bpy),
+    )
+    sk.setup_cycles(bpy, samples=samples, res=res)
+    bpy.context.scene.view_settings.view_transform = view_transform
+    bpy.context.scene.view_settings.exposure = exposure
+    studio["center"] = center
+    studio["scale"] = scale
+    return studio
 
 
-def setup_render(samples: int = 32, res: int = 640):
-    scene = bpy.context.scene
-    scene.render.engine = "CYCLES"
-    scene.cycles.device = "CPU"
-    scene.cycles.samples = samples
-    scene.cycles.use_denoising = True
-    scene.render.resolution_x = res
-    scene.render.resolution_y = res
-    scene.view_settings.view_transform = "Standard"
-
-    world = bpy.data.worlds.new("w")
-    world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.74, 0.78, 0.85, 1)
-    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.9
-    scene.world = world
-
-    cam_data = bpy.data.cameras.new("cam")
-    cam_data.lens = 85
-    cam = bpy.data.objects.new("cam", cam_data)
-    link(cam)
-    scene.camera = cam
-
-    target = bpy.data.objects.new("target", None)
-    target.location = (0.0, 0.0, HEAD_H * 0.52)
-    link(target)
-    track = cam.constraints.new("TRACK_TO")
-    track.target = target
-    track.track_axis = "TRACK_NEGATIVE_Z"
-    track.up_axis = "UP_Y"
-    return cam
+def aim(studio, yaw_deg: float):
+    """Поставить камеру на дугу: 0° фронт, 90° профиль."""
+    return sk.orbit(bpy, studio["camera"], yaw_deg, studio["distance"],
+                    height=0.006, center=studio["center"])
 
 
-def aim(cam, yaw_deg: float, dist: float = 0.62, height: float = HEAD_H * 0.55):
-    yaw = math.radians(yaw_deg)
-    cam.location = (math.sin(yaw) * dist, -math.cos(yaw) * dist, height)
-    bpy.context.view_layer.update()
-
-
-def render_views(cam, out_dir: str, name: str, views=(0, 35, 90)):
+def render_views(studio, out_dir: str, name: str, views=(0, 35, 90)):
     os.makedirs(out_dir, exist_ok=True)
     paths = []
     for v in views:
-        aim(cam, v)
+        aim(studio, v)
         path = os.path.join(out_dir, f"anime-{name}-{v:03d}.png")
         bpy.context.scene.render.filepath = path
         bpy.ops.render.render(write_still=True)
@@ -890,10 +868,7 @@ def render_views(cam, out_dir: str, name: str, views=(0, 35, 90)):
 
 def export_glb(path: str):
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    for name in ("cam", "key", "fill", "rim", "target"):
-        ob = bpy.data.objects.get(name)
-        if ob:
-            bpy.data.objects.remove(ob, do_unlink=True)
+    sk.clear_studio(bpy)
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_apply=True, export_yup=True)
     return path
 
@@ -907,6 +882,10 @@ def main() -> int:
     ap.add_argument("--samples", type=int, default=32)
     ap.add_argument("--res", type=int, default=640)
     ap.add_argument("--views", default="0,35,90")
+    ap.add_argument("--view", default="AgX", help="view transform: AgX | Standard")
+    ap.add_argument("--exposure", type=float, default=0.0)
+    ap.add_argument("--no-backdrop", action="store_true")
+    ap.add_argument("--no-bloom", action="store_true")
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
     args = ap.parse_args(argv)
 
@@ -914,12 +893,13 @@ def main() -> int:
     for name in names:
         cfg = CAST[name]
         build_character(name, cfg)
-        if args.render or args.glb:
-            cam = setup_render(args.samples, args.res)
-            stage_lights()
+        studio = None
         if args.render:
+            studio = stage(bpy, samples=args.samples, res=args.res,
+                           view_transform=args.view, exposure=args.exposure,
+                           backdrop=not args.no_backdrop, bloom=not args.no_bloom)
             views = tuple(int(v) for v in args.views.split(","))
-            for p in render_views(cam, args.render, name, views):
+            for p in render_views(studio, args.render, name, views):
                 print(f"[{name}] рендер -> {p}")
         if args.glb:
             out = os.path.join(args.glb, f"anime-{name}.glb")
