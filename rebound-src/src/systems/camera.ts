@@ -64,8 +64,13 @@ export class CameraRig {
     // or the stick we hand it straight back, otherwise the drag feels dead.
     if (this.mode === 'cutscene') this.follow();
     this.lookHold = 2.5;
-    this.yaw -= look.x * this.sensitivity;
-    this.pitch += look.y * this.sensitivity;
+    // Знаки именно такие: тянем мышь вправо — обзор уходит вправо, тянем вниз —
+    // камера поднимается и смотрит вниз. Раньше было наоборот (как «таскание
+    // мира» в OrbitControls), и на мыши это читалось как инверсия.
+    // look.x отрицателен при драге вправо (см. Input), pitch>0 = камера выше
+    // точки вращения, поэтому yaw += look.x, а pitch -= look.y.
+    this.yaw += look.x * this.sensitivity;
+    this.pitch -= look.y * this.sensitivity;
     this.clampPitch();
     // keep the angle bounded: an ever-growing float drifts after minutes of play
     const TAU = Math.PI * 2;

@@ -138,6 +138,18 @@ check('drag turns the camera around the character', Math.abs(Math.abs(turned) - 
 check('orbit keeps the same distance in the open', Math.abs(d1 - d0) < 0.9, `${d0.toFixed(2)} → ${d1.toFixed(2)} m`);
 check('camera never sits inside the character', d1 > 1.6, `${d1.toFixed(2)} m`);
 
+// Направление драга — то, что чувствует игрок: мышь вправо = обзор вправо,
+// мышь вниз = камера поднимается и смотрит вниз. В Input драг вправо даёт
+// отрицательный look.x, драг вниз — отрицательный look.y.
+{
+  const yaw0 = game.rig.yaw;
+  const pitch0 = game.rig.pitch;
+  game.rig.applyLook(new THREE.Vector2(-0.3, 0));
+  check('dragging the mouse right turns the view right', game.rig.yaw < yaw0, `yaw ${yaw0.toFixed(2)} → ${game.rig.yaw.toFixed(2)}`);
+  game.rig.applyLook(new THREE.Vector2(0, -0.2));
+  check('dragging the mouse down lifts the camera', game.rig.pitch > pitch0, `pitch ${pitch0.toFixed(2)} → ${game.rig.pitch.toFixed(2)}`);
+}
+
 // ── 2. a full 360° sweep stays a circle ───────────────────────────────────
 const radii: number[] = [];
 for (let i = 0; i < 8; i++) {
@@ -151,24 +163,31 @@ check('360° sweep stays on one circle', spread < 1.3, `radius spread ${spread.t
 // ── 3. next to a building the boom shortens, the orbit still works ────────
 game.player.setPosition(677, 0, -34);
 game.player.faceYaw(Math.PI);
+// угол задаём явно: иначе результат зависит от того, куда камеру увели
+// предыдущие проверки
+// В этой точке витрина стоит вплотную к спине: свободно только 45–135°.
+// Ставим камеру в открытую четверть и уводим драгом ещё дальше в неё —
+// иначе проверка зависит от того, куда камеру увели предыдущие тесты.
+game.rig.yaw = Math.PI / 4;
+game.rig.pitch = 0.16;
 game.rig.setFollow(new THREE.Vector3(677, 1.35, -34), true);
 settle(30);
 const wallA0 = azimuth();
-game.rig.applyLook(new THREE.Vector2(-0.8, 0));
+game.rig.applyLook(new THREE.Vector2(0.8, 0));
 settle(45);
 const wallA1 = azimuth();
 const wallTurn = Math.atan2(Math.sin(wallA1 - wallA0), Math.cos(wallA1 - wallA0));
 check('orbit still turns next to a shop front', Math.abs(Math.abs(wallTurn) - 0.8) < 0.3, `${wallTurn.toFixed(2)} rad`);
 check('boom shortens instead of clipping into the wall', distance() < 4.6, `${distance().toFixed(2)} m`);
 check('camera stays outside the character against the wall', distance() > 0.9, `${distance().toFixed(2)} m`);
-
 // ── 4. pitch is clamped and the camera stays above the floor ──────────────
-game.rig.applyLook(new THREE.Vector2(0, 40));
-settle(20);
-check('pitch is clamped looking up', game.rig.pitch <= 1.001, game.rig.pitch.toFixed(2));
+// look.y < 0 — это драг мыши вниз: камера поднимается и смотрит вниз.
 game.rig.applyLook(new THREE.Vector2(0, -40));
 settle(20);
-check('pitch is clamped looking down', game.rig.pitch >= -0.63, game.rig.pitch.toFixed(2));
+check('pitch is clamped looking down (camera high)', game.rig.pitch <= 1.001, game.rig.pitch.toFixed(2));
+game.rig.applyLook(new THREE.Vector2(0, 40));
+settle(20);
+check('pitch is clamped looking up (camera low)', game.rig.pitch >= -0.63, game.rig.pitch.toFixed(2));
 // нижний предел теперь задаёт пол: камера упирается в него углом, а не
 // сползает вдоль пола, поэтому угол «снизу» есть, но небольшой
 check('camera can swing below the eye line', game.rig.pitch < -0.2, game.rig.pitch.toFixed(2));
@@ -202,7 +221,8 @@ const groundY = playerPos().y + 0.55;
 const radiiDown: number[] = [];
 let lowest = Infinity;
 for (let i = 0; i < 12; i++) {
-  game.rig.applyLook(new THREE.Vector2(0, -0.25));
+  // look.y > 0 — драг мыши вверх: камера опускается к полу
+  game.rig.applyLook(new THREE.Vector2(0, 0.25));
   settle(12);
   radiiDown.push(radius());
   lowest = Math.min(lowest, cam().y);
