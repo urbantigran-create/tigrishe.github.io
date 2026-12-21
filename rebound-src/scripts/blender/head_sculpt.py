@@ -60,7 +60,7 @@ CAST = {
         id="kai",
         # реф: бледная тёплая кожа, пепельно-розовый блонд, серо-сиреневые глаза
         skin="#f0d3c0", skin_deep="#cfa189",
-        eye="#a49ac0", iris_dark="#584f78", lash="#4b3c45", brow="#c3a2a0",
+        eye="#7d8798", iris_dark="#39404e", lash="#463a42", brow="#bda9aa",
         hair="#d6c9d6", hair_dark="#a899ac", hair_light="#efe7ef",
         lip="#c08878", blush="#d98f7e",
         # форма
@@ -92,10 +92,11 @@ CAST = {
     ),
     "noah": dict(
         id="noah",
-        # реф: тёмная кожа, тёмно-каштановые кудри, янтарные глаза, густые брови
-        skin="#9a6a4a", skin_deep="#6f4630",
-        eye="#c99a3f", iris_dark="#6b4a1e", lash="#2b1f22", brow="#2a1c18",
-        hair="#3a2923", hair_dark="#211713", hair_light="#5c4438",
+        # по канону: белые/серебристые волосы, светлая кожа, красная заколка-гибискус.
+        # Тёмнокожий парень с повязкой на артах — это Чипс, его в этой тройке нет.
+        skin="#f0ded4", skin_deep="#cfada0",
+        eye="#8f86d8", iris_dark="#453d8a", lash="#584f6c", brow="#cdc9dc",
+        hair="#f2f3f7", hair_dark="#ccd0df", hair_light="#ffffff",
         lip="#d69a97", blush="#dda3ab",
         width=0.97, depth=0.99, height=1.00, jaw=0.90, chin_w=0.88, chin_fwd=0.96,
         cheek=1.08, cheek_z=1.02, temple=0.98, cranium=1.02,
@@ -103,8 +104,9 @@ CAST = {
         brow_z=1.02, brow_thick=0.90, brow_angle=0.0,
         nose_len=0.94, nose_w=0.90, lip_w=0.94, lip_full=1.00, mouth_z=1.00,
         neck=0.96, ear=1.00,
-        hair_volume=1.18, hair_flare=0.020, hairline=0.58, hair_back=-0.02, hair_side=0.22,
-        bangs=0.32, bangs_sweep=0.15, hair_spikes=0.0, curl=1.0,
+        hair_volume=1.10, hair_flare=0.014, hairline=0.58, hair_back=-0.02, hair_side=0.22,
+        bangs=0.32, bangs_sweep=0.15, hair_spikes=0.0,
+        hair_long=0.34, flower=True, flower_color="#d8363f",
     ),
 }
 
@@ -879,6 +881,46 @@ def bow_material(cfg):
     return m
 
 
+def flower_material(cfg):
+    name = f"flower_{cfg['id']}"
+    m = bpy.data.materials.get(name)
+    if m:
+        return m
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    bsdf = m.node_tree.nodes["Principled BSDF"]
+    bsdf.inputs["Base Color"].default_value = (*hex_rgb(cfg.get("flower_color", "#d8363f")), 1.0)
+    bsdf.inputs["Roughness"].default_value = 0.72
+    return m
+
+
+def hair_flower(cfg, surf):
+    """Гибискус Ноа: пять плоских лепестков и жёлтая серединка."""
+    mat = flower_material(cfg)
+    ang = math.radians(-84.0)
+    z = H * cfg["height"] * 0.665
+    p = surface_point(surf, ang, z, offset=0.026)
+    if p is None:
+        return []
+    n = Vector((math.sin(ang), -math.cos(ang), 0.30)).normalized()
+    up = Vector((0.0, 0.0, 1.0))
+    sx = n.cross(up).normalized()
+    uy = sx.cross(n).normalized()
+    parts = []
+    for i in range(5):
+        a = 2.0 * math.pi * i / 5.0
+        d = sx * math.cos(a) + uy * math.sin(a)
+        c = p + d * 0.017 + n * 0.002
+        parts.append(_ellipsoid(f"petal{i}", c, (sx, uy, n),
+                                (0.0185, 0.0130, 0.0032), mat, rings=6, segs=10))
+    core = bpy.data.materials.new(f"flower_core_{cfg['id']}")
+    core.use_nodes = True
+    core.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.92, 0.72, 0.18, 1.0)
+    parts.append(_ellipsoid("flower_core", p + n * 0.006, (sx, uy, n),
+                            (0.0050, 0.0050, 0.0040), core, rings=5, segs=8))
+    return parts
+
+
 def hair_bow(cfg, surf, side=1):
     """Бант Мими: две доли + узел, посажен на прядь над ухом."""
     mat = bow_material(cfg)
@@ -913,6 +955,31 @@ def hair_strand(surf, cfg, a0, a1, z0, z1, off0=0.006, off1=0.010,
         if p is None:
             continue
         pts.append(p)
+    return pts
+
+
+def hair_fall(surf, cfg, a0, a1, z0, z_end, off=0.012, steps=14):
+    """Прядь, которая сходит с черепа и падает ниже: у Ноа волосы до плеч.
+
+    Пока точка лежит на голове — берём её с поверхности; ниже головы поверхности
+    нет, поэтому прядь идёт вниз почти вертикально, чуть подбираясь к шее.
+    """
+    hh = H * cfg["height"]
+    pts, last = [], None
+    for i in range(steps + 1):
+        k = i / steps
+        a = a0 + (a1 - a0) * k
+        z = z0 + (z_end - z0) * (0.55 * k + 0.45 * k * k)
+        bottom = hh * hair_bottom(cfg, a)
+        if z >= bottom:
+            p = surface_point(surf, a, z, offset=off)
+            if p is not None:
+                pts.append(p)
+                last = p
+        elif last is not None:
+            drop = max(0.0, (bottom - z))
+            p = Vector((last.x * (1.0 - 0.10 * drop), last.y * (1.0 - 0.10 * drop), z))
+            pts.append(p)
     return pts
 
 
@@ -996,8 +1063,27 @@ def build_hair(cfg, head, surf):
             parts.append(clump(f"tip{i}", pts, 0.0090, 0.0030, tip_mat,
                                taper_w=0.96, taper_t=0.9, pointy=True))
 
+    # --- длинные пряди ниже головы (Ноа) ----------------------------------
+    long_k = cfg.get("hair_long", 0.0)
+    if long_k > 0.0:
+        for i in range(7):
+            k = (i + 0.5) / 7
+            a0 = math.radians(100 + 160 * k)
+            a1 = a0 + math.radians(rng.uniform(-9, 9))
+            z0 = hh * (cfg["hairline"] + rng.uniform(0.08, 0.16))
+            z_end = -hh * long_k * rng.uniform(0.85, 1.15)
+            pts = hair_fall(surf, cfg, a0, a1, z0, z_end,
+                            off=0.012 + rng.uniform(0.0, 0.006), steps=16)
+            if len(pts) >= 5:
+                parts.append(clump(f"long{i}", pts, 0.030 + rng.uniform(-0.003, 0.004),
+                                   0.0060, base_mat if i % 2 else tip_mat,
+                                   taper_w=0.72, taper_t=0.85, pointy=True,
+                                   twist=math.radians(rng.uniform(-8, 8))))
+
     if cfg.get("bow"):
         parts.extend(hair_bow(cfg, surf, side=1))
+    if cfg.get("flower"):
+        parts.extend(hair_flower(cfg, surf))
     return parts
 
 
