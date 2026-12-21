@@ -648,28 +648,27 @@ export function buildHair(
       break;
     }
     case 'wavy': {
-      // афро: объём сзади и сверху, лицо остаётся открытым
-      add(patch(shape, { u0: 0.92, u1: TAU - 0.92, v0: -0.95, v1: 1.45, grow: 0.080, segU: 22, segV: 9, material: main }), main);
-      add(patch(shape, { u0: -1.05, u1: 1.05, v0: 0.44, v1: 1.45, grow: 0.075, segU: 12, segV: 6, material: main }), main);
-      // завитки — по бокам и затылку: в лицо они не заходят, иначе афро
-      // превращается в шлем, за которым не видно человека
+      // Кудри: объём держим умеренным. При grow 8 см и шарах размером с
+      // четверть головы причёска превращалась в чёрный пузырь, из которого
+      // торчало лицо — на превью это выглядело хуже лысины. Здесь объём
+      // ~4 см, а «кудрявость» дают мелкие бугры, а не крупные шары.
+      add(patch(shape, { u0: 0.92, u1: TAU - 0.92, v0: -0.95, v1: 1.45, grow: 0.042, segU: 22, segV: 9, material: main }), main);
+      add(patch(shape, { u0: -1.05, u1: 1.05, v0: 0.44, v1: 1.45, grow: 0.040, segU: 12, segV: 6, material: main }), main);
       const curls = lumpyCrown(shape, dark, {
-        out: 0.070, count: 14, vFrom: -0.7, vTo: 1.25, size: shape.rx * 0.26,
+        out: 0.040, count: 18, vFrom: -0.7, vTo: 1.25, size: shape.rx * 0.17,
         uFrom: 0.95, uTo: TAU - 0.95,
       });
       g.add(curls);
-      // и отдельно по темени, где лица уже нет
       g.add(lumpyCrown(shape, main, {
-        out: 0.062, count: 7, vFrom: 0.75, vTo: 1.3, size: shape.rx * 0.22,
+        out: 0.036, count: 9, vFrom: 0.75, vTo: 1.3, size: shape.rx * 0.15,
       }));
       // кромка надо лбом: мелкие завитки выше бровей, не на них
       for (let i = 0; i < 5; i++) {
-        const blob = new THREE.Mesh(new THREE.SphereGeometry(shape.rx * 0.15, 8, 6), i % 2 ? light : main);
-        blob.position.copy(onShell(shape, -0.7 + i * 0.35, 0.62, 0.062));
+        const blob = new THREE.Mesh(new THREE.SphereGeometry(shape.rx * 0.11, 8, 6), i % 2 ? light : main);
+        blob.position.copy(onShell(shape, -0.7 + i * 0.35, 0.62, 0.038));
         g.add(blob);
       }
-      // затылок закрыт до шеи
-      add(patch(shape, { u0: 1.2, u1: TAU - 1.2, v0: -0.85, v1: 0.2, grow: 0.070, segU: 10, segV: 5, material: main }), main);
+      add(patch(shape, { u0: 1.2, u1: TAU - 1.2, v0: -0.85, v1: 0.2, grow: 0.040, segU: 10, segV: 5, material: main }), main);
       break;
     }
     default: {

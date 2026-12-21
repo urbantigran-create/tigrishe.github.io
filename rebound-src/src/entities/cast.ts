@@ -19,10 +19,11 @@ export const CHAR_LOOKS: Record<string, CharacterOptions> = {
     // цвет волос снят пипеткой с карточки: тёплый блонд сверху, карамельные
     // кончики в тени. Прежний '#e6dcc4' уходил в белёсо-кремовый и на рендере
     // читался сединой, а не блондом.
-    skin: '#f0d3ba', hair: '#dbc7a2', hairStyle: 'shaggy', top: '#8e9ab8', bottom: '#20222a', shoes: '#f4f5f7',
+    skin: '#f0d3ba', hair: '#d9c9a8', hairStyle: 'shaggy', top: '#8e9ab8', bottom: '#20222a', shoes: '#f4f5f7',
     accent: '#2e3448', collar: '#333a52', outfit: 'cardigan', sleeve: 'long', pants: true, bareLegs: false, pantsLoose: 0.17, topLoose: 0.02,
-    hairShade: '#a8845f', hairHighlight: '#f2e8cd', ahoge: true, hood: true, print: undefined,
+    hairShade: '#9d8462', hairHighlight: '#f0e7d0', ahoge: true, hood: true, print: undefined,
     socks: '#f3f4f6', sole: '#d8d8d2', bandaid: true, accessory: 'camera', earrings: '#1b1b20',
+    freckles: true, blush: '#ef9f8e',
     eye: '#aabfd4', eyeDark: '#3f5266', lash: '#4a4152', height: 1.70,
   },
   // Chips Jackson — brown locs, freckles, headphones round the neck, olive jacket.
@@ -40,7 +41,8 @@ export const CHAR_LOOKS: Record<string, CharacterOptions> = {
   // блузы, розовая малиновая радужка.
   mimi: {
     skin: '#f6d4b4', hair: '#f7c3d6', hairShade: '#e08fb0', hairHighlight: '#ffdce9',
-    hairStyle: 'bob', top: '#fdfbf5', bottom: '#e2628f', accent: '#fdfbf5', topLoose: 0.15,
+    // на листах персонажа волосы длинные — до лопаток, с прядями у лица,
+    hairStyle: 'long', top: '#fdfbf5', bottom: '#e2628f', accent: '#fdfbf5', topLoose: 0.15,
     shoes: '#c08a58', sole: '#f4e6d0', outfit: 'blouse', sleeve: 'long', skirt: true, bareLegs: true,
     socks: '#fdfbf6', sockStripe: '#f0b9cc', collar: '#fdfbf5', ribbon: '#e04a86', bow: '#f2a0bf',
     headBow: '#e6427f', bag: '#f3e8d6', eye: '#e0608c', eyeDark: '#8d2b50', lash: '#7a4257', height: 1.57,
@@ -55,13 +57,17 @@ export const CHAR_LOOKS: Record<string, CharacterOptions> = {
   },
   // Noah Collins — silver hair, headphones, red smiley tee, grey shorts.
   noah: {
-    skin: '#f1d3b4', hair: '#eef0f5', hairShade: '#b9bfd0', hairHighlight: '#fbfcff',
-    // canon: длинные белые волосы, красная футболка со смайликом, бирюзовый
-    // низ, красные кроссовки, браслеты — так Ной и читается в комиксе
-    hairStyle: 'long', top: '#c8362f', accent: '#f2efe6', bottom: '#37b3a8', shoes: '#cc3b3b', bracelets: '#2fa8a0',
-    sole: '#f4efe6', outfit: 'tee', sleeve: 'short', shorts: true, bareLegs: true, topLoose: 0.06,
-    socks: '#f4f1ea', print: 'smiley', headphones: 'head', flower: '#d4372f', lash: '#5b5a66',
-    eye: '#7fb7d8', eyeDark: '#2f5b78', height: 1.73,
+    // По страницам комикса: тёмная кожа, очень объёмные тёмно-каштановые
+    // кудри, бирюзовая повязка на лбу, круглые очки, веснушки на скулах,
+    // оливковая рубашка поверх белой, тёмные шорты и красные кроссовки.
+    // Прежняя запись (белые волосы, красная футболка) — не Ной, а другой
+    // герой; из-за неё персонаж и не читался как себя.
+    skin: '#8b5a40', hair: '#2e2018', hairShade: '#1d130e', hairHighlight: '#4a3325',
+    hairStyle: 'long', top: '#6b7245', accent: '#f2efe6', bottom: '#2b2b33', shoes: '#cc3b3b',
+    sole: '#f4efe6', outfit: 'tee', sleeve: 'short', shorts: true, bareLegs: true, topLoose: 0.07,
+    socks: '#f4f1ea', collar: '#f7f4ee', glasses: true, freckles: true, headband: '#2f8f97',
+    bracelets: '#2fa8a0', lash: '#2b2118', mouth: '#8a4a52', blush: '#d98a6a',
+    eye: '#9ec9e0', eyeDark: '#39607a', height: 1.73,
   },
   // Dawn Miller — afro, round glasses, yellow knit over a white shirt, jeans.
   dawn: {

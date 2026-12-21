@@ -92,9 +92,9 @@ function drawEye(
 
   // ── almond eye white: sharp inner corner, slightly lifted outer corner
   const grd = ctx.createLinearGradient(0, -hh, 0, hh);
-  grd.addColorStop(0, '#e7dcea');
-  grd.addColorStop(0.5, '#fdfbfd');
-  grd.addColorStop(1, '#f4eef7');
+  grd.addColorStop(0, '#eae2ee');
+  grd.addColorStop(0.5, '#ffffff');
+  grd.addColorStop(1, '#f7f2f9');
   ctx.fillStyle = grd;
   ctx.beginPath();
   ctx.moveTo(-w * 0.5 * side, hh * 0.30);
@@ -112,8 +112,8 @@ function drawEye(
   // Радужка занимает ~60 % ширины глаза — белок виден и слева, и справа.
   // При 0.37 радужка почти касалась обоих уголков, и на игровом расстоянии
   // глаз превращался в тёмное пятно.
-  const irx = w * 0.30;
-  const iry = Math.min(hh * 1.02, h * 0.52);
+  const irx = w * 0.34;
+  const iry = Math.min(hh * 1.16, h * 0.62);
   const icx = w * 0.02 * side;
   const icy = hh * 0.02;
   const ig = ctx.createLinearGradient(0, icy - iry, 0, icy + iry);
@@ -184,18 +184,13 @@ function drawEye(
   ctx.closePath();
   ctx.fill();
 
-  // crease above the lash — the single biggest "human" cue
-  ctx.strokeStyle = rgba(shade(style.skin, -0.34), 0.5);
-  ctx.lineWidth = 2.6;
-  moveTo(ctx, -w * 0.3 * side, -hh * 1.34);
-  ctx.quadraticCurveTo(w * 0.1 * side, -hh * 1.6, w * 0.5 * side, -hh * 1.0);
-  ctx.stroke();
-
-  // lower lid line, thin and broken
-  ctx.strokeStyle = rgba(style.lash, 0.26);
-  ctx.lineWidth = 2.2;
-  moveTo(ctx, -w * 0.22 * side, hh * 0.98);
-  ctx.quadraticCurveTo(w * 0.04 * side, hh * 1.06, w * 0.34 * side, hh * 0.78);
+  // Склaдка над ресницей и нижнее веко раньше обводили глаз почти по кругу —
+  // в игре этот «ободок» читался как оправа очков. Оставляем только очень
+  // бледную нижнюю линию: верхнюю роль уже играет толстая ресница.
+  ctx.strokeStyle = rgba(style.lash, 0.14);
+  ctx.lineWidth = 2;
+  moveTo(ctx, -w * 0.16 * side, hh * 0.96);
+  ctx.quadraticCurveTo(w * 0.06 * side, hh * 1.02, w * 0.28 * side, hh * 0.8);
   ctx.stroke();
 
   ctx.restore();
@@ -305,8 +300,8 @@ export function paintFace({ emotion, blink, style }: FacePaintOptions): HTMLCanv
   // должно остаться примерно по ширине одного глаза. При eyeW 116 и eyeDX 95
   // просвет был 74 px — глаза «слипались» в очки. Теперь 94 px при ширине
   // глаза 96, и в игре на лице читается три равные доли, как в референсе.
-  const eyeW = 96;
-  const eyeH = 78;
+  const eyeW = 112;
+  const eyeH = 94;
 
   const table: Record<Emotion, {
     open: number; browAngle: number; browLift: number; browLiftR?: number;
