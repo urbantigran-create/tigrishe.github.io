@@ -69,19 +69,36 @@ def main() -> int:
     label_h = args.label_height
     cols = max(1, min(args.cols, len(items)))
     rows = (len(items) + cols - 1) // cols
-    W = cols * (cell + 8) + 8
-    H = rows * (cell + label_h + 8) + 8
+    # Ширина колонки = максимум из ячейки и самой длинной подписи: иначе длинная
+    # подпись (например, «4. full: key + fill + rim») обрезается краем листа.
+    fnt = font(15)
+    probe = ImageDraw.Draw(Image.new("RGB", (8, 8)))
+    label_w = max(probe.textlength(label, font=fnt) for label, _ in items)
+    col_w = int(max(cell, label_w + 10))
+    # сначала превью, потом раскладка: высоту ряда даёт реальная картинка,
+    # иначе под рядом кадров 3:2 остаётся полоса пустого фона
+    thumbs = []
+    for label, path in items:
+        im = load(path)
+        im.thumbnail((cell, cell), Image.LANCZOS)
+        thumbs.append((label, im))
+    row_h = []
+    for r in range(rows):
+        chunk = [im.height for _, im in thumbs[r * cols:(r + 1) * cols]]
+        row_h.append(max(chunk) + label_h + 8)
+
+    W = cols * (col_w + 8) + 8
+    H = sum(row_h) + 8
     sheet = Image.new("RGB", (W, H), BG)
     draw = ImageDraw.Draw(sheet)
 
-    for i, (label, path) in enumerate(items):
-        im = load(path)
-        im.thumbnail((cell, cell), Image.LANCZOS)
+    for i, (label, im) in enumerate(thumbs):
         r, c = divmod(i, cols)
-        x = 8 + c * (cell + 8) + (cell - im.width) // 2
-        y = 8 + r * (cell + label_h + 8)
+        cx = 8 + c * (col_w + 8)
+        x = cx + (col_w - im.width) // 2
+        y = 8 + sum(row_h[:r])
         sheet.paste(im, (x, y))
-        draw.text((8 + c * (cell + 8) + 2, y + im.height + 3), label, fill=INK, font=font(15))
+        draw.text((cx + 2, y + im.height + 3), label, fill=INK, font=fnt)
 
     sheet.save(args.out)
     print(f"{args.out}: {sheet.size[0]}x{sheet.size[1]}, кадров {len(items)}")
