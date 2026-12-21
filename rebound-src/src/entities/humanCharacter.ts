@@ -220,8 +220,9 @@ export class HumanCharacter {
         // Толщина выросла: на подростковых пропорциях (крупнее голова, уже
         // плечи) 13 мм не хватало, и грудь проступала сквозь ткань — на
         // светлой блузке это читалось как «без верха».
-        thickness: 0.012,
-        radial: 0.3,
+        thickness: 0.018,
+        radial: 0.12,
+        smoothCoverage: 2,
         displace: (v, i, info) => {
           const y = info.pos[i].y;
           // свободная посадка: шире к подолу, плотнее у ворота
@@ -279,6 +280,7 @@ export class HumanCharacter {
         // 6 мм не хватало: вдоль голени сквозила кожа, брюки читались
         // «нарисованными» на ноге
         thickness: skirt ? 0.010 : 0.012,
+        smoothCoverage: 2,
         coverage: (i, info) => {
           const region = info.region[i];
           const y = info.pos[i].y;
@@ -378,8 +380,9 @@ export class HumanCharacter {
           // рубашка читалась «белой». Отсюда зазор в 1.6 см.
           // Зазор до базового слоя обязателен: при разнице меньше сантиметра
           // слои начинают «перемигиваться» и пиджак идёт пятнами от рубашки.
-          thickness: 0.028,
+          thickness: 0.042,
           radial: 0,
+          smoothCoverage: 2,
           uvMode: o.plaid ? 'planar' : 'atlas',
           uvScale: 5,
           coverage: (i, inf) => {
@@ -404,8 +407,13 @@ export class HumanCharacter {
             // треугольникам. У рубашки-пледа разрез шире — она носится
             // распахнутой поверх чёрной футболки.
             if (p.z > 0.01) {
-              const lo = o.plaid ? 0.055 : 0.022;
-              const gap = ramp(Math.abs(p.x), lo, lo + 0.012);
+              // Полы кардигана почти сходятся: при 22 мм разрез читался
+              // широкой белой полосой футболки на всю грудь. Плед остаётся
+              // распахнутым — он так и носится.
+              const lo = o.plaid ? 0.036 : 0.010;
+              // Рампа шире шага сетки тела (~15 мм): при 12 мм кромка разреза
+              // попадала между вершинами и шла зигзагом.
+              const gap = ramp(Math.abs(p.x), lo, lo + h * 0.012);
               return gap * bottom;
             }
             return bottom;

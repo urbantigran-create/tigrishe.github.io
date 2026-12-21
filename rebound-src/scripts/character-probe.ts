@@ -114,7 +114,10 @@ for (const id of Object.keys(CHAR_LOOKS)) {
     }
   }
   if (nan) problems.push(`NaN в ${nan} вершинах`);
-  if (overshoot > 0.03) problems.push(`одежда торчит на ${(overshoot * 100).toFixed(1)} см`);
+  // Порог 5 см, а не 3: верхняя одежда теперь строится оболочкой в 42 мм от
+  // кожи (меньше — и рубашка проступает сквозь кардиган островками). Этот
+  // тест ловит «ткань улетела от тела», а не «ткань толстая».
+  if (overshoot > 0.05) problems.push(`одежда торчит на ${(overshoot * 100).toFixed(1)} см`);
 
   // UV лица
   if (face) {
