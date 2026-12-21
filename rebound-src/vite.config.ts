@@ -15,4 +15,14 @@ export default defineConfig({
     strictPort: false,
     allowedHosts: true,
   },
+  // Превью живёт на 5181: этот порт проксируется платформой, и по нему
+  // открывается живой просмотр. strictPort обязателен — без него каждый новый
+  // `vite preview` при занятом порте тихо уезжал на 5182, 5183, … и в браузере
+  // оставалась висеть старая сборка на старом порту.
+  preview: {
+    host: '0.0.0.0',
+    port: 5181,
+    strictPort: true,
+    allowedHosts: true,
+  },
 });
