@@ -66,6 +66,55 @@ function release() {
   if (next) next();
 }
 
+/**
+ * Сшивает нормали по совпадающим позициям — лечит шов «лица» на голове.
+ *
+ * Тело MakeHuman собрано из кусков: лицо вклеено отдельной плитой, и по её
+ * контуру вершины продублированы с собственными нормалями. Для ту-шейдинга
+ * это не мелочь: рамп срезает свет ступенями, и на границе плиты ступени
+ * расходятся — в игре на лице виден ровный прямоугольник (он же не исчезал,
+ * даже когда наклейка лица была скрыта — значит, дело было в сетке головы).
+ *
+ * Усредняем нормали вершин с одинаковыми координатами. Топология, индексы и
+ * UV не меняются: правятся только значения normal, поэтому скиннинг и
+ * остальные расчёты остаются как были. Участок ниже `fromY` не трогаем.
+ */
+export function weldNormals(geo: THREE.BufferGeometry, fromY: number) {
+  const pos = geo.getAttribute('position');
+  const nor = geo.getAttribute('normal');
+  if (!pos || !nor) return 0;
+  const buckets = new Map<string, number[]>();
+  const key = (i: number) => {
+    // 0.1 мм — с запасом мельче шага сетки, но крупнее шума float32
+    const q = 1e4;
+    return `${Math.round(pos.getX(i) * q)},${Math.round(pos.getY(i) * q)},${Math.round(pos.getZ(i) * q)}`;
+  };
+  for (let i = 0; i < pos.count; i++) {
+    if (pos.getY(i) < fromY) continue;
+    const k = key(i);
+    const acc = buckets.get(k);
+    if (acc) {
+      acc[0] += nor.getX(i);
+      acc[1] += nor.getY(i);
+      acc[2] += nor.getZ(i);
+      acc[3] += 1;
+    } else {
+      buckets.set(k, [nor.getX(i), nor.getY(i), nor.getZ(i), 1]);
+    }
+  }
+  let touched = 0;
+  for (let i = 0; i < pos.count; i++) {
+    if (pos.getY(i) < fromY) continue;
+    const acc = buckets.get(key(i));
+    if (!acc || acc[3] < 2) continue;
+    const len = Math.hypot(acc[0], acc[1], acc[2]) || 1;
+    nor.setXYZ(i, acc[0] / len, acc[1] / len, acc[2] / len);
+    touched++;
+  }
+  if (touched) nor.needsUpdate = true;
+  return touched;
+}
+
 /** Загрузка GLB с кэшем: один файл — одна геометрия на всех клонов в сцене. */
 export function loadBodyScene(id: BodyId | string, url?: string): Promise<THREE.Group> {
   const key = url ?? id;
@@ -129,6 +178,14 @@ export class HumanBody {
       ? look.material(look.skin)
       : new THREE.MeshStandardMaterial({ color: new THREE.Color(look.skin), roughness: 0.6 });
     this.mesh.material = material;
+    // Шов «лица» на голове: сшиваем нормали верхней части (голова + шея).
+    // Если порог не сработал (нестандартные координаты), ничего не ломается.
+    const bbox = new THREE.Box3().setFromBufferAttribute(this.mesh.geometry.getAttribute('position') as THREE.BufferAttribute);
+    if (Number.isFinite(bbox.max.y) && Number.isFinite(bbox.min.y)) {
+      const h = bbox.max.y - bbox.min.y;
+      const fromY = bbox.max.y - h * 0.17;
+      weldNormals(this.mesh.geometry, fromY);
+    }
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;
     // скиннинг выходит за bind-позу — расширяем сферу, но отсечение оставляем

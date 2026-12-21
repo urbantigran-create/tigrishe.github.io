@@ -109,8 +109,11 @@ function drawEye(
   ctx.clip();
 
   // iris — big enough to touch both lids, like the comic, with a limbal ring
-  const irx = w * 0.37;
-  const iry = Math.min(hh * 1.18, h * 0.62);
+  // Радужка занимает ~60 % ширины глаза — белок виден и слева, и справа.
+  // При 0.37 радужка почти касалась обоих уголков, и на игровом расстоянии
+  // глаз превращался в тёмное пятно.
+  const irx = w * 0.30;
+  const iry = Math.min(hh * 1.02, h * 0.52);
   const icx = w * 0.02 * side;
   const icy = hh * 0.02;
   const ig = ctx.createLinearGradient(0, icy - iry, 0, icy + iry);
@@ -172,10 +175,12 @@ function drawEye(
   ctx.fill();
 
   // tiny outer flick
+  // Внешний хвостик ресницы: короткий. Длинный «кошачий» флик делал всех
+  // персонажей злыми, а в вебтуне у большинства мягкий опущенный уголок.
   ctx.beginPath();
-  ctx.moveTo(-w * 0.46 * side, -hh * 0.42);
-  ctx.quadraticCurveTo(-w * 0.7 * side, -hh * 0.9, -w * 0.82 * side, -hh * 0.78);
-  ctx.quadraticCurveTo(-w * 0.62 * side, -hh * 0.28, -w * 0.44 * side, -hh * 0.14);
+  ctx.moveTo(-w * 0.46 * side, -hh * 0.34);
+  ctx.quadraticCurveTo(-w * 0.61 * side, -hh * 0.66, -w * 0.7 * side, -hh * 0.52);
+  ctx.quadraticCurveTo(-w * 0.6 * side, -hh * 0.2, -w * 0.44 * side, -hh * 0.1);
   ctx.closePath();
   ctx.fill();
 
@@ -200,7 +205,9 @@ function drawBrow(ctx: Ctx, cx: number, cy: number, w: number, style: FaceStyle,
   ctx.save();
   ctx.translate(cx, cy + lift);
   ctx.rotate(angle * side);
-  ctx.fillStyle = style.brow;
+  // Бровь чуть темнее волос: в вебтуне она всегда читается, а не растворяется
+  // в причёске одного с ней цвета.
+  ctx.fillStyle = shade(style.brow, -0.1);
   ctx.beginPath();
   const h = 11;
   // thick at the inner end, tapering out — the brows in the comic are heavy
@@ -294,8 +301,12 @@ export function paintFace({ emotion, blink, style }: FacePaintOptions): HTMLCanv
   // Межзрачковое не трогаем: от него считается ширина заплатки лица
   // (см. buildFace), поэтому «больше глаз» — это только их размер.
   const eyeDX = 95;
-  const eyeW = 116;
-  const eyeH = 94;
+  // Правило аниме-пропорций, которое мы нарушали: между внутренними уголками
+  // должно остаться примерно по ширине одного глаза. При eyeW 116 и eyeDX 95
+  // просвет был 74 px — глаза «слипались» в очки. Теперь 94 px при ширине
+  // глаза 96, и в игре на лице читается три равные доли, как в референсе.
+  const eyeW = 96;
+  const eyeH = 78;
 
   const table: Record<Emotion, {
     open: number; browAngle: number; browLift: number; browLiftR?: number;
@@ -316,11 +327,14 @@ export function paintFace({ emotion, blink, style }: FacePaintOptions): HTMLCanv
   // blush under everything so it reads as skin, not paint on top of the lashes
   if (spec.blush > 0) {
     for (const side of [-1, 1] as const) {
-      const g = ctx.createRadialGradient(256 + side * 156, 330, 4, 256 + side * 156, 330, 66);
-      g.addColorStop(0, rgba(style.blush, 0.55 * spec.blush));
-      g.addColorStop(0.6, rgba(style.blush, 0.28 * spec.blush));
+      // румянец — на скулах под внешними уголками глаз, не на подбородке
+      const bx = 256 + side * 138;
+      const by = 316;
+      const g = ctx.createRadialGradient(bx, by, 4, bx, by, 58);
+      g.addColorStop(0, rgba(style.blush, 0.5 * spec.blush));
+      g.addColorStop(0.6, rgba(style.blush, 0.24 * spec.blush));
       g.addColorStop(1, rgba(style.blush, 0));
-      ellipse(ctx, 256 + side * 156, 330, 66, 30);
+      ellipse(ctx, bx, by, 58, 25);
       ctx.fillStyle = g;
       ctx.fill();
       // little anime blush strokes
@@ -329,32 +343,36 @@ export function paintFace({ emotion, blink, style }: FacePaintOptions): HTMLCanv
         ctx.lineWidth = 3;
         for (let i = -1; i <= 1; i++) {
           ctx.beginPath();
-          ctx.moveTo(256 + side * 156 + i * 14 - 5, 334);
-          ctx.lineTo(256 + side * 156 + i * 14 + 5, 323);
+          ctx.moveTo(256 + side * 138 + i * 13 - 5, 322);
+          ctx.lineTo(256 + side * 138 + i * 13 + 5, 311);
           ctx.stroke();
         }
       }
     }
   }
 
-  // nose: a tiny shadow tick
+  // Нос по правилу аниме-лица — подсказка, а не деталь: мягкая тень вдоль
+  // переносицы и короткая тень под кончиком. Ноздри-галочки раньше читались
+  // как грязь на коже, поэтому их нет.
   ctx.lineCap = 'round';
-  // soft shadow down the far side of the bridge
-  // nostrils
-  ctx.strokeStyle = rgba(shade(style.skin, -0.42), 0.6);
-  ctx.lineWidth = 2.8;
-  for (const side of [-1, 1] as const) {
-    ctx.beginPath();
-    ctx.moveTo(256 + side * 6, 311);
-    ctx.quadraticCurveTo(256 + side * 10, 314, 256 + side * 5, 315);
-    ctx.stroke();
-  }
-  // shadow under the tip
-  ctx.strokeStyle = rgba(shade(style.skin, -0.2), 0.3);
-  ctx.lineWidth = 2.2;
+  const bridge = ctx.createLinearGradient(0, 286, 0, 322);
+  bridge.addColorStop(0, rgba(shade(style.skin, -0.22), 0));
+  bridge.addColorStop(0.65, rgba(shade(style.skin, -0.26), 0.16));
+  bridge.addColorStop(1, rgba(shade(style.skin, -0.26), 0));
+  ctx.fillStyle = bridge;
   ctx.beginPath();
-  ctx.moveTo(249, 317);
-  ctx.quadraticCurveTo(256, 320, 263, 317);
+  ctx.moveTo(256 - 9, 286);
+  ctx.quadraticCurveTo(256 - 13, 308, 256 - 5, 320);
+  ctx.lineTo(256 + 5, 320);
+  ctx.quadraticCurveTo(256 + 13, 308, 256 + 9, 286);
+  ctx.closePath();
+  ctx.fill();
+  // кончик: короткая дуга, чуть теплее кожи
+  ctx.strokeStyle = rgba(shade(style.skin, -0.34), 0.35);
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(249, 314);
+  ctx.quadraticCurveTo(256, 318, 263, 314);
   ctx.stroke();
 
   for (const side of [-1, 1] as const) {
@@ -368,8 +386,8 @@ export function paintFace({ emotion, blink, style }: FacePaintOptions): HTMLCanv
     drawBrow(
       ctx,
       256 + side * (eyeDX + 2),
-      eyeY - 55,
-      eyeW * 0.7,
+      eyeY - 42,
+      eyeW * 0.78,
       style,
       spec.browAngle,
       side === 1 ? (spec.browLiftR ?? spec.browLift) : spec.browLift,
@@ -441,20 +459,22 @@ export function paintFace({ emotion, blink, style }: FacePaintOptions): HTMLCanv
 
   // freckles (Chips is covered in them in the webtoon)
   if (style.freckles) {
-    ctx.fillStyle = rgba(shade(style.skin, -0.22), 0.55);
+    ctx.fillStyle = rgba(shade(style.skin, -0.26), 0.42);
     let seed = 7;
     const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
-    for (let i = 0; i < 26; i++) {
+    // Веснушки живут на скулах и спинке носа, а не под глазами: прежние
+    // точки начинались на 292 — прямо под радужкой, и читались как грязь.
+    for (let i = 0; i < 18; i++) {
       const side = i % 2 === 0 ? -1 : 1;
-      const x = 256 + side * (86 + rnd() * 80);
-      const y = 292 + rnd() * 56;
+      const x = 256 + side * (70 + rnd() * 66);
+      const y = 318 + rnd() * 34;
       ctx.beginPath();
-      ctx.arc(x, y, 1.4 + rnd() * 1.5, 0, Math.PI * 2);
+      ctx.arc(x, y, 1.1 + rnd() * 0.9, 0, Math.PI * 2);
       ctx.fill();
     }
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 6; i++) {
       ctx.beginPath();
-      ctx.arc(242 + rnd() * 28, 306 + rnd() * 14, 1.3 + rnd(), 0, Math.PI * 2);
+      ctx.arc(246 + rnd() * 20, 306 + rnd() * 8, 1 + rnd() * 0.8, 0, Math.PI * 2);
       ctx.fill();
     }
   }
