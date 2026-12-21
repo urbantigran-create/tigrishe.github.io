@@ -22,8 +22,8 @@ from PIL import Image, ImageDraw, ImageFilter
 # плоскости в anime_head.py: 1.18 * EYE_OPEN_A на 1.44 * EYE_OPEN_B).
 ALMOND_RX = 0.425      # доля ширины карты
 ALMOND_RY = 0.350      # доля высоты карты
-IRIS_RX = 0.70         # доля от ALMOND_RX
-IRIS_RY = 0.95         # доля от ALMOND_RY
+IRIS_RX = 0.80         # доля от ALMOND_RX (аниме: радужка почти на всё веко)
+IRIS_RY = 0.96         # доля от ALMOND_RY
 
 CAST = {
     "kai": dict(
@@ -37,9 +37,10 @@ CAST = {
         pupil="#180d13", lash="#7a4257",
     ),
     "noah": dict(
-        sclera="#ebe7e6", sclera_shade="#cec6c2",
-        iris_light="#bfe0ee", iris_mid="#7fa8c2", iris_rim="#3a5f78",
-        pupil="#111419", lash="#241a14",
+        # по артам у Ноа глаза сине-фиолетовые, а не голубые
+        sclera="#ece8f0", sclera_shade="#d2cbdd",
+        iris_light="#cdc8f5", iris_mid="#8f86d8", iris_rim="#453d8a",
+        pupil="#12101c", lash="#4a4460",
     ),
 }
 
