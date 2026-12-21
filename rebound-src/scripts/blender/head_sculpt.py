@@ -70,7 +70,7 @@ CAST = {
         nose_len=1.06, nose_w=1.04, lip_w=1.06, lip_full=0.94, mouth_z=1.00,
         neck=1.02, ear=1.00,
         # волосы: объём шапки, линия роста, длина прядей сзади (в долях H)
-        hair_volume=1.06, hairline=0.60, hair_back=0.10, hair_side=0.34,
+        hair_volume=1.00, hair_flare=0.006, hairline=0.60, hair_back=0.10, hair_side=0.34,
         bangs=0.34, bangs_sweep=0.55, hair_spikes=0.0,
     ),
     "mimi": dict(
@@ -85,7 +85,7 @@ CAST = {
         brow_z=1.01, brow_thick=0.80, brow_angle=6.0,
         nose_len=0.90, nose_w=0.84, lip_w=0.90, lip_full=1.06, mouth_z=0.99,
         neck=0.90, ear=0.94,
-        hair_volume=1.07, hairline=0.58, hair_back=0.02, hair_side=0.16,
+        hair_volume=1.00, hair_flare=0.008, hairline=0.58, hair_back=0.02, hair_side=0.16,
         bangs=0.30, bangs_sweep=-0.35, hair_spikes=0.0,
     ),
     "noah": dict(
@@ -100,7 +100,7 @@ CAST = {
         brow_z=1.02, brow_thick=0.90, brow_angle=0.0,
         nose_len=0.94, nose_w=0.90, lip_w=0.94, lip_full=1.00, mouth_z=1.00,
         neck=0.96, ear=1.00,
-        hair_volume=1.08, hairline=0.58, hair_back=-0.02, hair_side=0.20,
+        hair_volume=1.04, hair_flare=0.010, hairline=0.58, hair_back=-0.02, hair_side=0.20,
         bangs=0.32, bangs_sweep=0.15, hair_spikes=0.0,
     ),
 }
@@ -462,7 +462,7 @@ def eye_patch(cfg, surf, side):
             # край — на коже, центр — в глубине глазницы
             y_face = surf.face_y(x, z, default=y_edge)
             # +y — внутрь головы: край прячется ПОД кожу, а центр утоплен
-            y = y_face + 0.0020 + 0.0050 * (1.0 - r) ** 1.3
+            y = y_face + 0.0018 + 0.0030 * (1.0 - r) ** 1.4
             verts.append(Vector((x, y, z)))
             # UV: альмонд карты занимает 0.425 × 0.350 от квадрата
             uvs.append((0.5 + math.cos(ang) * r * 0.425,
@@ -519,15 +519,15 @@ def lash_strip(cfg, surf, side):
         k = i / steps
         phi = math.pi * (0.98 - 0.96 * k)          # внутренний угол → внешний
         u = math.cos(phi) * a * 1.02
-        v = math.sin(phi) * b * 1.16
+        v = math.sin(phi) * b * 1.10
         # крыло: за внешним углом линия вытягивается и приподнимается
         wing = max(0.0, (k - 0.86) / 0.14) ** 1.4
         u += wing * a * 0.30 * side
         v += wing * b * 0.22
         x = ex + u * ct - v * st * side
         z = ez + u * st * side + v * ct
-        p = surf.point(x, z, offset=0.0020)
-        thick = 0.0012 + 0.0030 * (k ** 1.3) + wing * 0.0012
+        p = surf.point(x, z, offset=0.0016)
+        thick = 0.0018 + 0.0044 * (k ** 1.2) + wing * 0.0016
         verts.append(p + Vector((0, -0.0004, thick)))
         verts.append(p + Vector((0, -0.0009, -0.0014)))
     for i in range(steps):
@@ -669,23 +669,60 @@ def hairline_at(angle: float, cfg) -> float:
     return base - 0.04 - 0.10 * k
 
 
-def hair_cap(cfg, head):
-    """Шапка волос — верх головы, отодвинутый по нормалям.
+def axis_radius(surf, cfg, angle: float, z: float):
+    """Расстояние от оси головы до кожи по азимуту и высоте.
 
-    Смещение именно по нормалям: масштабирование от центра раздувает шапку в
-    «шлем» и уводит её вниз на скулы, а нормали держат причёску по черепу.
+    Ниже подбородка кожи уже нет (там шея), поэтому для длинных причёсок
+    берём радиус шеи — иначе пряди «схлопываются» в точку.
+    """
+    hh = H * cfg["height"]
+    if z < hh * 0.10:
+        return 0.052 + (hh * 0.10 - z) * 0.20
+    s_, c_ = math.sin(angle), -math.cos(angle)
+    hit = surf.bvh.ray_cast(Vector((s_ * 0.40, c_ * 0.40, z)), Vector((-s_, -c_, 0.0)), 1.0)
+    if hit[0] is not None:
+        return math.hypot(hit[0].x, hit[0].y)
+    w, f, b = profile_at(max(0.0, min(1.0, z / hh)))
+    c = math.cos(angle)
+    rad = (f if c > 0 else b) * cfg["depth"]
+    return math.hypot(w * cfg["width"] * W_SCALE * math.sin(angle), rad * c)
+
+
+def hair_bottom(cfg, angle: float) -> float:
+    """Нижняя граница причёски по азимуту (0 — лицо, π — затылок), в долях H."""
+    a = abs(math.degrees(angle))
+    front = cfg["hairline"] + 0.06
+    side, back = cfg["hair_side"], cfg["hair_back"]
+    if a < 55.0:
+        return front
+    if a < 120.0:
+        k = sstep(55.0, 120.0, a)
+        return front + (side - front) * k
+    k = sstep(120.0, 180.0, a)
+    return side + (back - side) * k
+
+
+def hair_mass(cfg, head, surf):
+    """Большая форма волос: тонкая оболочка по черепу + свой силуэт по краю.
+
+    Пробовали делать «толстую массу» (радиус от оси + 1–2 см): в 3/4 такая
+    масса нависает над лицом и закрывает глаз. Работает наоборот — оболочка
+    миллиметров 5–8 по нормалям, а силуэт (длину, объём на концах) дают
+    крупные пряди поверх неё. Это и есть «большие формы → средние → мелкие».
     """
     hh = H * cfg["height"]
     me = head.data
+    vol = cfg["hair_volume"]
     verts, index_map = [], {}
     for v in me.vertices:
         ang = math.atan2(v.co.x, -v.co.y)
-        hair_z = hairline_at(ang, cfg) * hh
-        if v.co.z < hair_z:
+        bottom = hh * hair_bottom(cfg, ang)
+        if v.co.z < bottom:
             continue
-        # толщина растёт от линии роста к макушке
-        k = max(0.0, min(1.0, (v.co.z - hair_z) / (hh * 0.30)))
-        thickness = (0.0035 + 0.0125 * k) * (cfg["hair_volume"] - 1.0) / 0.10
+        k = max(0.0, min(1.0, (v.co.z - bottom) / (hh * 0.30)))
+        a_deg = abs(math.degrees(ang))
+        side_k = sstep(45.0, 110.0, a_deg)
+        thickness = (0.004 + 0.006 * k) * vol + cfg.get("hair_flare", 0.006) * side_k * k
         index_map[v.index] = len(verts)
         verts.append(v.co + v.normal * thickness)
     faces = []
@@ -694,7 +731,7 @@ def hair_cap(cfg, head):
         if any(i is None for i in ids) or len(set(ids)) != len(ids):
             continue
         faces.append(tuple(ids))
-    return mesh_object("hair_cap", verts, faces, hair_material(cfg))
+    return mesh_object("hair_mass", verts, faces, hair_material(cfg))
 
 
 def surface_point(surf, angle: float, z: float, offset: float = 0.0):
@@ -752,88 +789,63 @@ def hair_strand(surf, cfg, a0, a1, z0, z1, off0=0.006, off1=0.010,
 
 
 def build_hair(cfg, head, surf):
-    """Шапка + чёлка + боковые и задние пряди. Причёска задаётся числами в CAST."""
+    """Большая масса + крупные пряди (чёлка, бока, затылок) + мелкие кончики."""
     hh = H * cfg["height"]
-    parts = [hair_cap(cfg, head)]
+    parts = [hair_mass(cfg, head, surf)]
     rng = __import__("random").Random(11)
     base_mat = hair_material(cfg)
     tip_mat = hair_material(cfg, tip=True)
-    w_head = head_width(cfg)
 
-    brow_z = hh * 0.535           # чёлка заканчивается примерно на бровях
+    brow_z = hh * 0.520
+    off = lambda k: 0.010 + 0.006 * k      # смещение поверх массы
 
-    # --- чёлка: 7 прядей по лбу, со сносом в сторону ------------------------
-    n_bangs = 9
+    # --- чёлка: 5 крупных прядей поверх лба --------------------------------
+    n_bangs = 7
     for i in range(n_bangs):
         k = (i + 0.5) / n_bangs
-        a0 = math.radians(-55 + 110 * k)
-        a1 = a0 + math.radians(cfg["bangs_sweep"] * 26) + rng.uniform(-0.05, 0.05)
-        z0 = hairline_at(a0, cfg) * hh + 0.004
-        z1 = brow_z + rng.uniform(-0.012, 0.010) - 0.02 * abs(k - 0.5)
-        pts = hair_strand(surf, cfg, a0, a1, z0, z1, off0=0.008, off1=0.013,
-                          steps=6, bend=(k - 0.5) * 2.0)
+        a0 = math.radians(-58 + 116 * k)
+        a1 = a0 + math.radians(cfg["bangs_sweep"] * 30)
+        z0 = hh * (cfg["hairline"] + 0.075)
+        z1 = brow_z + rng.uniform(-0.006, 0.006) - 0.018 * abs(k - 0.5)
+        pts = hair_strand(surf, cfg, a0, a1, z0, z1, off0=0.008, off1=0.018,
+                          steps=7, bend=(k - 0.5) * 1.6)
         if len(pts) < 3:
             continue
-        parts.append(ribbon(f"bang{i}", pts, 0.0155 + rng.uniform(-0.0015, 0.003),
-                            0.0045, base_mat, taper=0.88))
+        parts.append(ribbon(f"bang{i}", pts, 0.015 + rng.uniform(-0.0015, 0.003),
+                            0.0025, base_mat, taper=0.88))
 
-    # --- боковые пряди: по щеке вниз, до линии челюсти ----------------------
+    # --- боковые пряди: рамка лица, до линии челюсти -----------------------
     for side in (-1, 1):
-        for i in range(2):
-            a0 = math.radians(side * (72 + 14 * i))
-            a1 = math.radians(side * (86 + 12 * i))
-            z0 = hairline_at(a0, cfg) * hh
-            z1 = hh * (cfg["hair_side"] - 0.05 * i)
-            pts = hair_strand(surf, cfg, a0, a1, z0, z1, off0=0.007, off1=0.011,
-                              steps=7, bend=side * 0.3)
-            if len(pts) < 3:
-                continue
-            parts.append(ribbon(f"side{side}{i}", pts, 0.016, 0.004,
-                                base_mat if i == 0 else tip_mat, taper=0.55))
+        a0 = math.radians(side * 74)
+        a1 = math.radians(side * 92)
+        z0 = hh * (cfg["hairline"] + 0.02)
+        z1 = hh * (cfg["hair_side"] + 0.02)
+        pts = hair_strand(surf, cfg, a0, a1, z0, z1, off0=0.016, off1=0.020,
+                          steps=8, bend=side * 0.5)
+        if len(pts) >= 3:
+            parts.append(ribbon(f"side{side}", pts, 0.016, 0.003, base_mat, taper=0.70))
 
-    # --- задние пряди: от затылка вниз, длина = hair_back -------------------
-    n_back = 9
-    for i in range(n_back):
-        k = (i + 0.5) / n_back
+    # --- затылок: 4 крупные пряди поверх массы -----------------------------
+    for i in range(4):
+        k = (i + 0.5) / 4
         a0 = math.radians(105 + 150 * k)
-        z0 = hairline_at(a0, cfg) * hh
-        z1 = hh * cfg["hair_back"] + rng.uniform(-0.008, 0.008)
-        a1 = a0 + math.radians(rng.uniform(-6, 6))
-        pts = hair_strand(surf, cfg, a0, a1, z0, z1, off0=0.010, off1=0.020,
-                          steps=8, bend=0.4)
-        if len(pts) < 3:
-            continue
-        parts.append(ribbon(f"back{i}", pts, 0.019, 0.005,
-                            base_mat if (i % 3) else tip_mat, taper=0.5))
+        z0 = hh * (cfg["hairline"] + 0.10)
+        z1 = hh * (cfg["hair_back"] + 0.06)
+        pts = hair_strand(surf, cfg, a0, a0 + math.radians(rng.uniform(-5, 5)),
+                          z0, z1, off0=0.016, off1=0.026, steps=9, bend=0.3)
+        if len(pts) >= 3:
+            parts.append(ribbon(f"back{i}", pts, 0.020, 0.003,
+                                base_mat if i % 2 else tip_mat, taper=0.70))
 
-    # --- бахрома по линии роста: короткие пряди по всему контуру -----------
-    # Именно она убирает «край шапочки»: у живой причёски граница волос всегда
-    # рваная, отдельными прядями.
-    n_fringe = 16
-    for i in range(n_fringe):
-        a0 = math.radians(-180 + 360 * (i + 0.5) / n_fringe + rng.uniform(-4, 4))
-        if abs(math.degrees(a0)) < 105:     # спереди чёлка, по бокам — пряди
-            continue
-        z0 = hairline_at(a0, cfg) * hh + 0.002
-        drop = hh * rng.uniform(0.03, 0.075)
-        pts = hair_strand(surf, cfg, a0, a0 + math.radians(rng.uniform(-6, 6)),
-                          z0, z0 - drop, off0=0.006, off1=0.012, steps=4)
-        if len(pts) < 3:
-            continue
-        parts.append(ribbon(f"fringe{i}", pts, 0.010, 0.003, base_mat, taper=0.85))
-
-    # --- макушка: короткие пряди, только если стиль этого хочет ------------
-    # (пряди у макушки протыкают шапку — включать осознанно)
-    n_spikes = int(6 * cfg["hair_spikes"]) if cfg["hair_spikes"] > 0.05 else 0
-    for i in range(n_spikes):
-        a0 = rng.uniform(-2.6, 2.6)
-        z0 = hh * rng.uniform(0.80, 0.94)
-        pts = hair_strand(surf, cfg, a0, a0 + rng.uniform(-0.5, 0.5),
-                          z0, z0 + hh * rng.uniform(0.02, 0.06),
-                          off0=0.012, off1=0.020, steps=4)
-        if len(pts) < 3:
-            continue
-        parts.append(ribbon(f"spike{i}", pts, 0.012, 0.004, tip_mat, taper=0.9))
+    # --- мелкие кончики: 6 тонких прядей вразнобой -------------------------
+    for i in range(6):
+        a0 = math.radians(rng.uniform(-170, 170))
+        z0 = hh * (hair_bottom(cfg, a0) + 0.02)
+        pts = hair_strand(surf, cfg, a0, a0 + math.radians(rng.uniform(-8, 8)),
+                          z0, z0 - hh * rng.uniform(0.02, 0.05),
+                          off0=0.018, off1=0.024, steps=4)
+        if len(pts) >= 3:
+            parts.append(ribbon(f"tip{i}", pts, 0.010, 0.002, tip_mat, taper=0.9))
     return parts
 
 
