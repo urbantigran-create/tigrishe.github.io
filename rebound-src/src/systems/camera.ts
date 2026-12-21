@@ -201,8 +201,13 @@ export class CameraRig {
       const bob = this.reducedMotion ? 0 : Math.sin(this.bobT) * 0.02 * moving;
       this.camera.position.y += bob;
       this.aim(this.lookTarget.set(this.followFocus.x, this.followFocus.y + 0.25, this.followFocus.z));
+      // Крен — поворот вокруг собственной оси взгляда. Через camera.rotation.z
+      // нельзя: rotation — это Euler 'XYZ', и запись одной компоненты после
+      // lookAt пересобирает кватернион в другой последовательности. На
+      // повёрнутой камере (yaw ±1.3) это заваливало горизонт — right.y доходил
+      // до 0.68 при нулевом крене, и «поворот камеры» выглядел как наклон мира.
       this.roll *= 0.9;
-      this.camera.rotation.z = this.roll;
+      if (Math.abs(this.roll) > 1e-5) this.camera.rotateZ(this.roll);
     } else if (this.mode === 'photo') {
       this.followFocus.lerp(focus, Math.min(1, dt * 20));
       this.camera.position.copy(this.followFocus);

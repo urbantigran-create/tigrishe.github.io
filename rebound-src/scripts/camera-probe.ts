@@ -137,6 +137,12 @@ const turned = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0));
 check('drag turns the camera around the character', Math.abs(Math.abs(turned) - 0.8) < 0.26, `${turned.toFixed(2)} rad`);
 check('orbit keeps the same distance in the open', Math.abs(d1 - d0) < 0.9, `${d0.toFixed(2)} → ${d1.toFixed(2)} m`);
 check('camera never sits inside the character', d1 > 1.6, `${d1.toFixed(2)} m`);
+// Горизонт на повёрнутой камере: right.y = 0 значит, что крена нет. Раньше
+// после поворота он доходил до 0.68 — мир выглядел наклонённым.
+{
+  const right = new THREE.Vector3(1, 0, 0).applyQuaternion(game.rig.camera.quaternion);
+  check('horizon stays level after turning', Math.abs(right.y) < 0.02, `right.y=${right.y.toFixed(3)}`);
+}
 
 // Направление драга — то, что чувствует игрок: мышь вправо = обзор вправо,
 // мышь вниз = камера поднимается и смотрит вниз. В Input драг вправо даёт
