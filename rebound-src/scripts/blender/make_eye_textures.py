@@ -29,7 +29,7 @@ CAST = {
     "kai": dict(
         # реф: серо-сиреневые глаза, не голубые
         sclera="#f0ecf1", sclera_shade="#d2cbd9",
-        iris_light="#d9d3ee", iris_mid="#a49ac0", iris_rim="#584f78",
+        iris_light="#cdc4e8", iris_mid="#8f7fb4", iris_rim="#43385e",
         pupil="#15131b", lash="#4b3c45",
     ),
     "mimi": dict(

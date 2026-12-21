@@ -61,12 +61,12 @@ CAST = {
         # реф: бледная тёплая кожа, пепельно-розовый блонд, серо-сиреневые глаза
         skin="#f0d3c0", skin_deep="#cfa189",
         eye="#a49ac0", iris_dark="#584f78", lash="#4b3c45", brow="#c3a2a0",
-        hair="#dfc8cb", hair_dark="#b7959c", hair_light="#f4e6e7",
+        hair="#d6c9d6", hair_dark="#a899ac", hair_light="#efe7ef",
         lip="#c08878", blush="#d98f7e",
         # форма
         width=1.00, depth=1.00, height=1.02, jaw=1.00, chin_w=0.98, chin_fwd=1.00,
         cheek=0.92, cheek_z=1.00, temple=1.00, cranium=1.00,
-        eye_a=1.02, eye_b=0.94, eye_tilt=4.0, eye_gap=0.98, eye_z=1.00,
+        eye_a=1.02, eye_b=0.94, eye_tilt=4.0, eye_gap=1.04, eye_z=1.00,
         brow_z=1.00, brow_thick=1.10, brow_angle=-4.0,
         nose_len=1.06, nose_w=1.04, lip_w=1.06, lip_full=0.94, mouth_z=1.00,
         neck=1.02, ear=1.00,
@@ -82,7 +82,7 @@ CAST = {
         lip="#cf7188", blush="#e08e9c",
         width=0.96, depth=0.98, height=1.00, jaw=0.84, chin_w=0.62, chin_fwd=0.92,
         cheek=1.14, cheek_z=0.98, temple=0.96, cranium=1.02,
-        eye_a=1.12, eye_b=1.10, eye_tilt=7.0, eye_gap=0.88, eye_z=0.99,
+        eye_a=1.12, eye_b=1.10, eye_tilt=7.0, eye_gap=1.00, eye_z=0.99,
         brow_z=1.01, brow_thick=0.80, brow_angle=6.0,
         nose_len=0.90, nose_w=0.84, lip_w=0.90, lip_full=1.06, mouth_z=0.99,
         neck=0.90, ear=0.94,
@@ -99,7 +99,7 @@ CAST = {
         lip="#d69a97", blush="#dda3ab",
         width=0.97, depth=0.99, height=1.00, jaw=0.90, chin_w=0.88, chin_fwd=0.96,
         cheek=1.08, cheek_z=1.02, temple=0.98, cranium=1.02,
-        eye_a=1.06, eye_b=1.10, eye_tilt=-3.0, eye_gap=1.02, eye_z=1.00,
+        eye_a=1.06, eye_b=1.10, eye_tilt=-3.0, eye_gap=1.06, eye_z=1.00,
         brow_z=1.02, brow_thick=0.90, brow_angle=0.0,
         nose_len=0.94, nose_w=0.90, lip_w=0.94, lip_full=1.00, mouth_z=1.00,
         neck=0.96, ear=1.00,
@@ -195,7 +195,7 @@ PROFILE = [
 
 
 HEAD_W = 0.076          # базовая полуширина черепа, м
-W_SCALE = 1.08          # аниме-голова шире человеческой: h/w ≈ 1.35, а не 1.55
+W_SCALE = 1.14          # аниме-голова шире человеческой: h/w ≈ 1.38, а не 1.55
 
 
 def head_width(cfg) -> float:
@@ -368,8 +368,8 @@ def eye_metrics(cfg, surf):
     hh = H * cfg["height"]
     ex = w * 0.50 * cfg["eye_gap"]
     ez = hh * 0.445 * cfg["eye_z"]
-    a = 0.0250 * cfg["eye_a"]            # полуширина разреза
-    b = 0.0185 * cfg["eye_b"]            # полувысота
+    a = 0.0260 * cfg["eye_a"]            # полуширина разреза
+    b = 0.0158 * cfg["eye_b"]            # полувысота: разрез ~15 % высоты головы
     tilt = math.radians(cfg["eye_tilt"])
     return dict(x=ex, z=ez, a=a, b=b, tilt=tilt)
 
@@ -884,7 +884,7 @@ def hair_bow(cfg, surf, side=1):
     mat = bow_material(cfg)
     ang = math.radians(side * 64.0)
     z = H * cfg["height"] * 0.615
-    p = surface_point(surf, ang, z, offset=0.026)
+    p = surface_point(surf, ang, z, offset=0.017)
     if p is None:
         return []
     n = Vector((math.sin(ang), -math.cos(ang), 0.35)).normalized()
@@ -895,7 +895,7 @@ def hair_bow(cfg, surf, side=1):
     for k in (-1, 1):
         c = p + side_ax * (k * 0.024) + up_ax * (k * -0.006) + n * 0.005
         parts.append(_ellipsoid(f"bow_lobe{k}", c, (side_ax, up_ax, n),
-                                (0.026, 0.019, 0.0085), mat))
+                                (0.025, 0.019, 0.0080), mat))
     parts.append(_ellipsoid("bow_knot", p + n * 0.010, (side_ax, up_ax, n),
                             (0.012, 0.012, 0.010), mat, rings=6, segs=10))
     return parts
@@ -934,10 +934,10 @@ def build_hair(cfg, head, surf):
     for i in range(4):
         k = (i + 0.5) / 4
         a0 = math.radians(-64 + 128 * k)
-        a1 = a0 + math.radians(cfg["bangs_sweep"] * 30 + 8 * (k - 0.5))
+        a1 = a0 + math.radians(cfg["bangs_sweep"] * 46 + 10 * (k - 0.5))
         z0 = hh * (cfg["hairline"] + 0.080)
         # длина вразнобой: чёлка не «частокол», пряди кончаются на разной высоте
-        drop = (0.004, -0.020, -0.008, -0.024)[i]
+        drop = (0.018, -0.004, 0.008, -0.010)[i]
         z1 = brow_z + drop
         pts = hair_strand(surf, cfg, a0, a1, z0, z1, off0=0.002, off1=0.006,
                           steps=9, bend=(k - 0.5) * 1.2)
