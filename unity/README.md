@@ -20,6 +20,8 @@ Actions, а не машина агента. Схема такая:
 | `Assets/Scripts/Turn.cs` | вращение заглушки, чтобы в WebGL было видно, что цикл живой |
 | `Assets/Shaders/Toon.shader` | тун под URP 14: ступеньки N·L, тень солнца, rim + ShadowCaster/DepthOnly |
 | `Assets/Shaders/ToonOutline.shader` | контур «инвертированный корпус», толщина в метрах |
+| `Assets/Scripts/Proto/*` | играбельный прототип: двор, игрок, камера, диалоги, манекены |
+| `Assets/Editor/ProtoScene.cs` | сцена прототипа, материалы-шаблоны, список сцен сборки |
 | `../.github/workflows/unity.yml` | CI: WebGL + Linux + Windows, лицензия из секретов |
 
 Сцена `Assets/Scenes/Boot.unity`, URP-ассет и материалы **не** лежат в
@@ -73,6 +75,21 @@ node scripts/unity-pull.mjs --shot     # скачать rebound-webgl, подн�
 
 Меню **Rebound → Prepare Project** один раз, потом **File → Build Settings** или
 **Rebound → Build → WebGL**.
+
+## Играбельный прототип (двор)
+
+Сцена `Assets/Scenes/Proto.unity` создаётся меню **Rebound → Prepare Prototype**
+(или автоматически внутри `CiBuild.Prepare()` перед сборкой). В ней один объект
+с компонентом `Proto`, остальное — свет, двор, игрок, камера, NPC и диалоги —
+строится кодом.
+
+Управление: WASD — идти, Shift — бег, Space — прыжок, мышь — камера, E —
+поговорить / дальше, 1…4 — ответ, Esc — отпустить курсор.
+
+Устройство, решения и честный список непроверенного — `rebound-src/docs/UNITY-PROTO.md`.
+
+Сборка прототипа идёт первой в списке сцен; `Boot.unity` с вращающимся кубом
+остаётся запасным экраном.
 
 ## Что дальше по персонажам
 

@@ -36,6 +36,10 @@ namespace Rebound.EditorTools
         {
             EnsureUrp();
             EnsureScene();
+            // Прототип строится отдельной сценой (Assets/Scenes/Proto.unity) и
+            // должен быть первым в списке сборки: Boot с вращающимся кубом
+            // остаётся запасным экраном, если что-то в прототипе не поднялось.
+            ProtoScene.Ensure();
             ApplyPlayerSettings();
             AssetDatabase.SaveAssets();
         }
@@ -209,7 +213,7 @@ namespace Rebound.EditorTools
 
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
-                scenes = new[] { ScenePath },
+                scenes = ProtoScene.Scenes(),
                 locationPathName = location,
                 target = target,
                 options = BuildOptions.None,
