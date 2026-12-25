@@ -147,8 +147,8 @@ namespace Rebound.Proto
 
         private void BuildNpcs()
         {
-            Yard.Npc(transform, Palettes.Mimi, "Мими", new Vector3(4.7f, 0f, 2.4f), 214f, Dialogues.Mimi());
-            Yard.Npc(transform, Palettes.Noah, "Ноа", new Vector3(-6.4f, 0f, 6.2f), 152f, Dialogues.Noah());
+            Yard.Npc(transform, Palettes.Mimi, "Мими", new Vector3(2.4f, 0f, 4.0f), 196f, Dialogues.Mimi());
+            Yard.Npc(transform, Palettes.Noah, "Ноа", new Vector3(-5.4f, 0f, 9.0f), 178f, Dialogues.Noah());
         }
 
         // ── интерфейс ────────────────────────────────────────────────────

@@ -86,6 +86,9 @@ node scripts/unity-pull.mjs --shot     # скачать rebound-webgl, подн�
 Управление: WASD — идти, Shift — бег, Space — прыжок, мышь — камера, E —
 поговорить / дальше, 1…4 — ответ, Esc — отпустить курсор.
 
+План двора сверху: `docs/proto-plan.png` (собирается `python3 tools/unity-plan.py`
+из тех же чисел, что в `Yard.cs`).
+
 Устройство, решения и честный список непроверенного — `rebound-src/docs/UNITY-PROTO.md`.
 
 Сборка прототипа идёт первой в списке сцен; `Boot.unity` с вращающимся кубом
